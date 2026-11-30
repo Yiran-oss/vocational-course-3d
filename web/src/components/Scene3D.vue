@@ -21,8 +21,15 @@ let camera: THREE.PerspectiveCamera
 let controls: OrbitControls
 let raf = 0
 
-interface RoomNode { group: THREE.Group; light: THREE.Mesh; label: CSS2DObject }
+interface RoomNode {
+  group: THREE.Group; light: THREE.Mesh; label: CSS2DObject
+  plate: THREE.Mesh; ring: THREE.Mesh
+}
 const nodes = new Map<string, RoomNode>()
+const hoverId = ref<string>('')
+/** 调试开关：?debug=1 后写入 sessionStorage，登录跳转后仍生效 */
+const DEBUG = sessionStorage.getItem('vc-debug') === '1'
+const selectedId = ref<string>('')
 
 /* ---------- 程序化贴图：木纹 / 墙面 / 地砖 ---------- */
 function woodTexture(): THREE.CanvasTexture {
@@ -102,6 +109,14 @@ function buildRoom(room: RoomView, x: number, z: number) {
   plate.receiveShadow = true
   plate.userData.roomId = room.id
   group.add(plate)
+
+  // 选中提示环（默认隐藏）
+  const ring = new THREE.Mesh(
+    new THREE.BoxGeometry(ROOM_W + 0.5, 0.06, ROOM_D + 0.5),
+    new THREE.MeshBasicMaterial({ color: 0x2f8fd8, transparent: true, opacity: 0, depthWrite: false }),
+  )
+  ring.position.y = 0.02
+  group.add(ring)
 
   // 后墙 + 左墙 + 前矮墙
   const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, WALL_H, 0.14), wallMat)
@@ -196,13 +211,20 @@ function buildRoom(room: RoomView, x: number, z: number) {
   group.add(label)
 
   scene.add(group)
-  nodes.set(room.id, { group, light, label })
+  nodes.set(room.id, { group, light, label, plate, ring })
 }
 
 function paint() {
   for (const room of props.rooms) {
     const node = nodes.get(room.id)
     if (!node) continue
+    const isHover = hoverId.value === room.id
+    const isSel = selectedId.value === room.id
+    const plateMat = node.plate.material as THREE.MeshStandardMaterial
+    plateMat.emissive.setHex(isSel ? 0x1a5c8a : isHover ? 0x0e2f4a : 0x000000)
+    plateMat.emissiveIntensity = isSel ? 0.55 : isHover ? 0.3 : 0
+    const ringMat = node.ring.material as THREE.MeshBasicMaterial
+    ringMat.opacity = isSel ? 0.85 : 0
     const color = room.status === 'alert' ? 0xe8894a : room.status === 'busy' ? 0x3aa6d0 : 0x9aa7b5
     const mat = node.light.material as THREE.MeshStandardMaterial
     mat.color.setHex(color); mat.emissive.setHex(color)
@@ -298,25 +320,61 @@ function buildScene() {
   animate()
 
   renderer.domElement.addEventListener('pointerdown', onPick)
+  renderer.domElement.addEventListener('pointermove', onHover)
+  renderer.domElement.addEventListener('pointerleave', onLeave)
+  renderer.domElement.style.cursor = 'grab'
   window.addEventListener('resize', onResize)
+
+  // 入场：相机从远处推近
+  const from = camera.position.clone().multiplyScalar(1.35)
+  camera.position.copy(from)
+  const to = new THREE.Vector3(17, 18, 24)
+  const start = performance.now()
+  const intro = () => {
+    const k = Math.min(1, (performance.now() - start) / 900)
+    const e = 1 - Math.pow(1 - k, 3)
+    camera.position.lerpVectors(from, to, e)
+    if (k < 1) requestAnimationFrame(intro)
+  }
+  intro()
 }
 
 const raycaster = new THREE.Raycaster()
 const pointer = new THREE.Vector2()
 
-function onPick(e: PointerEvent) {
+function pickRoom(e: PointerEvent | MouseEvent): string | null {
   const rect = renderer.domElement.getBoundingClientRect()
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
   raycaster.setFromCamera(pointer, camera)
   for (const h of raycaster.intersectObjects(scene.children, true)) {
     const roomId = h.object.userData?.roomId
-    if (roomId) {
-      const room = props.rooms.find((r) => r.id === roomId)
-      if (room) emit('select', room)
-      return
-    }
+    if (roomId) return roomId as string
   }
+  return null
+}
+
+function onHover(e: PointerEvent) {
+  const id = pickRoom(e)
+  const next = id ?? ''
+  if (next !== hoverId.value) {
+    hoverId.value = next
+    renderer.domElement.style.cursor = id ? 'pointer' : 'grab'
+    paint()
+  }
+}
+
+function onLeave() {
+  if (hoverId.value) { hoverId.value = ''; renderer.domElement.style.cursor = 'grab'; paint() }
+}
+
+function onPick(e: PointerEvent) {
+  const id = pickRoom(e)
+  selectedId.value = id ?? ''
+  paint()
+  if (!id) return
+  const room = props.rooms.find((r) => r.id === id)
+  if (room) emit('select', room)
 }
 
 function animate() {
@@ -330,6 +388,21 @@ function animate() {
   }
   renderer?.render(scene, camera)
   labelRenderer?.render(scene, camera)
+  // 调试：URL 带 ?debug=1 时暴露房间屏幕坐标（供自动化测试用）
+  if (!DEBUG) return
+  const dbg: { id: string; x: number; y: number }[] = []
+  for (const [id, node] of nodes) {
+    const v = new THREE.Vector3()
+    node.group.getWorldPosition(v)
+    v.y = 0.6
+    v.project(camera)
+    dbg.push({
+      id,
+      x: Math.round((v.x * 0.5 + 0.5) * renderer.domElement.clientWidth),
+      y: Math.round((-v.y * 0.5 + 0.5) * renderer.domElement.clientHeight),
+    })
+  }
+  ;(window as unknown as { __roomPos?: unknown }).__roomPos = dbg
 }
 
 function onResize() {

@@ -7,4 +7,7 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 
+/** 调试开关：入口处记录，登录跳转后仍生效（Scene3D 用） */
+if (new URLSearchParams(location.search).has('debug')) sessionStorage.setItem('vc-debug', '1')
+
 createApp(App).use(router).use(ElementPlus, { locale: zhCn }).mount('#app')
