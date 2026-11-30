@@ -3,6 +3,7 @@ import { WebSocketServer } from 'ws'
 import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
+import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
 
 const PORT = Number(process.argv[2] || 9200)
 const db = seed()
@@ -59,6 +60,42 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end() }
 
   try {
+    // ---------- 鉴权 ----------
+    if (req.method === 'POST' && path === '/api/auth/login') {
+      const { username, password } = await readBody(req)
+      const user = db.users.find((u) => u.username === username)
+      if (!user || !verifyPassword(password, user.password)) {
+        return json(res, 401, { error: '账号或密码错误' })
+      }
+      const token = issueToken(user)
+      return json(res, 200, {
+        token,
+        user: { username: user.username, role: user.role, name: user.name },
+      })
+    }
+
+    if (req.method === 'POST' && path === '/api/auth/logout') {
+      revokeToken(req.headers['x-token'])
+      return json(res, 200, { ok: true })
+    }
+
+    if (req.method === 'GET' && path === '/api/auth/me') {
+      const s = readSession(req.headers['x-token'])
+      if (!s) return json(res, 401, { error: '未登录或已过期' })
+      return json(res, 200, { user: s })
+    }
+
+    // 除登录外，所有 /api 写操作都要求登录
+    const method = req.method
+    const needAuth = (method === 'POST' || method === 'DELETE' || method === 'PUT') && path !== '/api/auth/login'
+    if (needAuth) {
+      const s = readSession(req.headers['x-token'])
+      if (!s) return json(res, 401, { error: '请先登录' })
+      if (!canWrite(s.role, method, path)) {
+        return json(res, 403, { error: `角色 ${s.role} 无权执行该操作` })
+      }
+    }
+
     if (req.method === 'GET' && path === '/api/meta') {
       return json(res, 200, {
         teachers: db.teachers, classes: db.classes, courses: db.courses,

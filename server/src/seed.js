@@ -1,5 +1,12 @@
+import { hashPassword } from './auth.js'
+
 export function seed() {
   const db = {
+    users: [
+      { username: 'admin', password: hashPassword('admin123'), role: 'admin', name: '教务管理员' },
+      { username: 'teacher', password: hashPassword('teacher123'), role: 'teacher', name: '王建国', teacherId: 't1' },
+      { username: 'student', password: hashPassword('student123'), role: 'student', name: '张小明', classId: 'c1' },
+    ],
     teachers: [
       { id: 't1', name: '王建国', subjects: ['机电'], maxHours: 16 },
       { id: 't2', name: '李晓梅', subjects: ['计算机'], maxHours: 16 },
