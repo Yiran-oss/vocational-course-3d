@@ -64,40 +64,58 @@
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
   th{background:var(--box2)}
+
+  .loop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 28px;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:6px}
+  .loop-item{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:4px;padding:8px 16px;background:var(--box2)}
+  .loop-item b{font-size:13px;color:#0369a1}
+  .loop-item small{font-size:11px;color:var(--sub)}
+  .loop-arrow{color:var(--sub)}
+  .hi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:8px}
+  .hi-card{border:1px solid var(--line);border-radius:6px;padding:14px;background:#fff}
+  .hi-card h4{margin:0 0 8px;font-size:14px;color:#0369a1}
+  .hi-card p{margin:0;font-size:13px;color:#475569}
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <h1>双高职教 · 选课排课系统</h1>
-  <p class="lead">产品图 v1 · 面向「AI+教育实训 / 3D 虚拟实训」岗位 · 12 个业务模块</p>
+  <p class="lead">产品图 v2 · 聚焦 5 个核心模块的完整业务闭环 · 面向「AI+教育实训 / 3D 虚拟实训」岗位</p>
 
-  <h2>一、信息架构</h2>
-  <p class="note">四个分组：数据层 → 业务层 → 协同层 → 系统层。标 <span class="tag new">待建</span> 的是前端还没落地的模块。</p>
-  <div class="ia">
-    <div class="ia-group">
-      <h3>数据层</h3>
-      <div class="ia-item"><b>base 基础数据</b><code>教师/班级/课程/教室</code></div>
-      <div class="ia-item"><b>resource 资源</b><code>课件/题库/设备</code> <span class="tag new">待建</span></div>
-      <div class="ia-item"><b>user 用户</b><code>学生/教师/管理员</code> <span class="tag new">待建</span></div>
+  <div class="loop">
+    <span class="loop-item"><b>base</b><small>配数据</small></span><span class="loop-arrow">→</span>
+    <span class="loop-item"><b>task</b><small>排课</small></span><span class="loop-arrow">→</span>
+    <span class="loop-item"><b>warn</b><small>冲突预警</small></span><span class="loop-arrow">→</span>
+    <span class="loop-item"><b>approval</b><small>审批</small></span><span class="loop-arrow">→</span>
+    <span class="loop-item"><b>home</b><small>3D 实时</small></span>
+  </div>
+
+  <h2>一、五个模块的职责边界</h2>
+  <p class="note">每个模块只做一件事，接口边界清晰，便于并行开发和替换。</p>
+  <table>
+    <thead><tr><th>模块</th><th>职责</th><th>核心接口</th><th>亮点</th></tr></thead>
+    <tbody>
+      <tr><td><b>base</b> 基础数据</td><td>教师 / 班级 / 课程 / 教室维护</td><td>GET/POST /api/meta</td><td>数据关联（未开课不能删教师）</td></tr>
+      <tr><td><b>task</b> 排课工作台</td><td>课表网格、拖拽排课、6 条规则校验</td><td>POST /api/schedule</td><td>冲突三方高亮 + 修复建议</td></tr>
+      <tr><td><b>warn</b> 预警中心</td><td>冲突汇总、教室超员、教师超课时</td><td>GET /api/stats</td><td>规则联动，一键跳转修复</td></tr>
+      <tr><td><b>approval</b> 审批</td><td>排课申请、审核、留痕</td><td>POST /api/schedule（待审）</td><td>三角色权限 + 状态机</td></tr>
+      <tr><td><b>home</b> 3D 大屏</td><td>实训楼场景、实时占用、指标</td><td>WS /ws</td><td>排课与 3D 双向联动</td></tr>
+    </tbody>
+  </table>
+
+  <h2>一.5、三个亮点设计</h2>
+  <div class="hi">
+    <div class="hi-card">
+      <h4>① 冲突三方高亮</h4>
+      <p>冲突不只弹窗：在课表上同时高亮【教师】【班级】【教室】三个格子的具体占用，并给出可替换的教室/时段建议。</p>
     </div>
-    <div class="ia-group">
-      <h3>业务层</h3>
-      <div class="ia-item"><b>task 排课工作台</b><code>课表网格</code></div>
-      <div class="ia-item"><b>project 实训项目</b><code>课程项目</code> <span class="tag new">待建</span></div>
-      <div class="ia-item"><b>achievement 成绩</b><code>考核/学分</code> <span class="tag new">待建</span></div>
+    <div class="hi-card">
+      <h4>② 排课 ↔ 3D 双向联动</h4>
+      <p>左侧排课，右侧 3D 实训楼对应教室实时变色；反向点击 3D 教室，左侧课表跳到该教室视角。</p>
     </div>
-    <div class="ia-group">
-      <h3>协同层</h3>
-      <div class="ia-item"><b>approval 审批</b><code>排课申请</code> <span class="tag new">待建</span></div>
-      <div class="ia-item"><b>message 消息</b><code>通知/待办</code> <span class="tag new">待建</span></div>
-      <div class="ia-item"><b>warn 预警</b><code>冲突/超限</code></div>
-    </div>
-    <div class="ia-group">
-      <h3>系统层</h3>
-      <div class="ia-item"><b>home 首页大屏</b><code>总览</code></div>
-      <div class="ia-item"><b>indicator 指标</b><code>利用率/课时</code></div>
-      <div class="ia-item"><b>system 系统</b><code>角色/字典/日志</code> <span class="tag new">待建</span></div>
+    <div class="hi-card">
+      <h4>③ 设备热点 + 分解视图</h4>
+      <p>点击实训台弹出设备参数与绑定课程；支持“拆解”模式查看 PLC / 控制柜等部件，用于虚拟实训讲解。</p>
     </div>
   </div>
 
