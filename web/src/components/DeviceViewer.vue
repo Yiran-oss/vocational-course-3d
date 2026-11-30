@@ -29,12 +29,12 @@ const labels = new Map<string, CSS2DObject>()
 /** 用几何体拼一台「PLC 实训台」，每个部件独立可动 */
 function buildParts() {
   const defs = [
-    { id: 'base', size: [5, 0.5, 2.4], pos: [0, 0.25, 0], color: 0x1c3b52, dir: [0, 0, 0] },
-    { id: 'cabinet', size: [1.7, 2.2, 1.5], pos: [-1.4, 1.6, 0], color: 0x0e4a63, dir: [-1.2, 0.4, 0] },
-    { id: 'plc', size: [0.9, 0.9, 0.5], pos: [-1.4, 1.6, 0.85], color: 0x29b4cb, dir: [-1.2, 0.4, 1.4] },
-    { id: 'screen', size: [1.5, 1.0, 0.12], pos: [0.9, 1.9, -0.6], color: 0x123a52, dir: [0.6, 1.2, -1.2] },
-    { id: 'motor', size: [0.9, 0.9, 1.1], pos: [1.5, 0.95, 0.5], color: 0x1d6f8f, dir: [1.4, 0.6, 0.6] },
-    { id: 'belt', size: [3.2, 0.18, 0.7], pos: [0.2, 0.62, 0.7], color: 0x14506b, dir: [0, -0.8, 1.2] },
+    { id: 'base', size: [5, 0.5, 2.4], pos: [0, 0.25, 0], color: 0xd7dde5, dir: [0, 0, 0] },
+    { id: 'cabinet', size: [1.7, 2.2, 1.5], pos: [-1.4, 1.6, 0], color: 0xb9c4d1, dir: [-1.2, 0.4, 0] },
+    { id: 'plc', size: [0.9, 0.9, 0.5], pos: [-1.4, 1.6, 0.85], color: 0x2fa8d8, dir: [-1.2, 0.4, 1.4] },
+    { id: 'screen', size: [1.5, 1.0, 0.12], pos: [0.9, 1.9, -0.6], color: 0x7f8b99, dir: [0.6, 1.2, -1.2] },
+    { id: 'motor', size: [0.9, 0.9, 1.1], pos: [1.5, 0.95, 0.5], color: 0x9aa7b5, dir: [1.4, 0.6, 0.6] },
+    { id: 'belt', size: [3.2, 0.18, 0.7], pos: [0.2, 0.62, 0.7], color: 0xc3ccd7, dir: [0, -0.8, 1.2] },
   ]
   defs.forEach((d, i) => {
     const mesh = new THREE.Mesh(
@@ -47,7 +47,7 @@ function buildParts() {
 
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(mesh.geometry),
-      new THREE.LineBasicMaterial({ color: 0x56ffff, transparent: true, opacity: 0.5 }),
+      new THREE.LineBasicMaterial({ color: 0x9fb0c2, transparent: true, opacity: 0.55 }),
     )
     mesh.add(edges)
 
@@ -75,13 +75,15 @@ function buildScene() {
   const h = host.value.clientHeight
 
   scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x071426)
-  scene.fog = new THREE.Fog(0x071426, 14, 30)
+  scene.background = new THREE.Color(0xf2f4f7)
+  scene.fog = new THREE.Fog(0xf2f4f7, 20, 42)
 
   camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100)
   camera.position.set(6, 5, 8)
 
   renderer = new THREE.WebGLRenderer({ antialias: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(w, h)
   host.value.appendChild(renderer.domElement)
@@ -101,17 +103,20 @@ function buildScene() {
   controls.maxDistance = 18
   controls.maxPolarAngle = Math.PI / 2.1
 
-  scene.add(new THREE.AmbientLight(0x9fc4dd, 1.2))
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xdde3ea, 1.6))
   const key = new THREE.DirectionalLight(0xffffff, 2)
   key.position.set(6, 9, 6)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
   scene.add(key)
-  const rim = new THREE.PointLight(0x29b4cb, 30, 30)
+  const rim = new THREE.PointLight(0xbfd3e6, 18, 30)
   rim.position.set(-6, 4, -4)
   scene.add(rim)
 
-  const grid = new THREE.GridHelper(24, 24, 0x1d4a68, 0x123a52)
+  const grid = new THREE.GridHelper(24, 24, 0xd3dae2, 0xe2e7ed)
   ;(grid.material as THREE.Material).transparent = true
-  ;(grid.material as THREE.Material).opacity = 0.45
+  ;(grid.material as THREE.Material).opacity = 0.6
+  grid.position.y = 0.002
   scene.add(grid)
 
   buildParts()
@@ -182,15 +187,15 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .viewer { position: relative; width: 100%; height: 100%; min-height: 360px; overflow: hidden; }
-.viewer__canvas { position: absolute; inset: 0; }
+.viewer__canvas { position: absolute; inset: 0; background: #f2f4f7; }
 .viewer__bar { position: absolute; left: 12px; bottom: 12px; }
-.btn { padding: 5px 14px; font-size: 12px; background: rgba(5,17,42,.8);
-  border: 1px solid var(--line); color: var(--text-strong); }
-.btn.on { background: var(--teal); color: #05112a; border-color: var(--teal); }
+.btn { padding: 6px 14px; font-size: 12px; background: #fff;
+  border: 1px solid var(--el-border-color); color: var(--text-2); border-radius: 4px; box-shadow: 0 1px 2px rgba(20,30,45,.06); }
+.btn.on { background: var(--el-color-primary); color: #fff; border-color: var(--el-color-primary); }
 .viewer :deep(.hotspot) { display: flex; align-items: center; gap: 4px; font-size: 11px;
   color: #acd2f2; pointer-events: auto; cursor: pointer; white-space: nowrap; }
-.viewer :deep(.hotspot i) { width: 8px; height: 8px; border-radius: 50%; background: #56ffff;
-  box-shadow: 0 0 8px #56ffff; }
-.viewer :deep(.hotspot span) { background: rgba(5,17,42,.8); padding: 1px 5px;
-  border: 1px solid rgba(86,255,255,.4); }
+.viewer :deep(.hotspot i) { width: 8px; height: 8px; border-radius: 50%; background: #2fa8d8;
+  box-shadow: 0 0 0 3px rgba(47,168,216,.18); }
+.viewer :deep(.hotspot span) { background: rgba(255,255,255,.95); padding: 1px 6px;
+  border: 1px solid #dfe4ea; border-radius: 3px; color: #2b3440; box-shadow: 0 1px 4px rgba(20,30,45,.08); }
 </style>
