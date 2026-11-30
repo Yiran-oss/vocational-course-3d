@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>选课排课系统 · 产品图</title>
+<style>
+  :root{
+    --ink:#0f172a; --sub:#64748b; --line:#cbd5e1; --bg:#f8fafc;
+    --box:#e2e8f0; --box2:#f1f5f9; --accent:#0ea5e9; --warn:#f97316; --ok:#10b981;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+  .wrap{max-width:1240px;margin:0 auto;padding:32px 24px 64px}
+  h1{font-size:26px;margin:0 0 4px}
+  .lead{color:var(--sub);margin:0 0 28px}
+  h2{font-size:18px;margin:40px 0 14px;padding-left:10px;border-left:3px solid var(--accent)}
+  .note{color:var(--sub);font-size:13px;margin:6px 0 14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px}
+  /* 信息架构 */
+  .ia{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .ia-group h3{margin:0 0 8px;font-size:14px;color:var(--sub);font-weight:600}
+  .ia-item{border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:8px;background:var(--box2);display:flex;justify-content:space-between;align-items:center}
+  .ia-item b{font-weight:600}
+  .ia-item code{font-size:11px;color:var(--sub)}
+  .tag{font-size:11px;padding:1px 6px;border-radius:3px;background:#e0f2fe;color:#0369a1}
+  .tag.new{background:#fef3c7;color:#92400e}
+  /* 线框 */
+  .frame{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+  .bar{height:34px;background:var(--box);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--sub)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+  .app{display:grid;grid-template-columns:190px 1fr;min-height:380px}
+  .side{background:var(--box2);border-right:1px solid var(--line);padding:12px 10px;font-size:13px}
+  .side div{padding:6px 8px;border-radius:4px;margin-bottom:2px;color:#334155}
+  .side div.on{background:#e0f2fe;color:#0369a1;font-weight:600}
+  .main{padding:14px}
+  .toolbar{display:flex;gap:8px;margin-bottom:12px}
+  .chip{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:#fff;color:#475569}
+  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  /* 课表网格 */
+  .grid{display:grid;grid-template-columns:52px repeat(5,1fr);gap:4px;font-size:12px}
+  .cell{border:1px solid var(--line);border-radius:3px;min-height:44px;background:#fff;padding:4px;color:#475569}
+  .cell.head{background:var(--box2);display:flex;align-items:center;justify-content:center;font-weight:600;min-height:28px}
+  .cell.on{background:#e0f2fe;border-color:#7dd3fc}
+  .cell.clash{background:#ffedd5;border-color:#fdba74;color:#9a3412}
+  /* 大屏 */
+  .screen{background:#05112a;border-radius:6px;padding:14px;color:#81a6c3}
+  .screen .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(81,169,201,.4);padding-bottom:8px;margin-bottom:12px}
+  .screen .hd b{color:#72c1ff;letter-spacing:2px}
+  .screen .cols{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px}
+  .panel{background:#082038;border:2px solid rgba(81,169,201,.5);border-radius:3px;padding:10px;min-height:120px}
+  .panel h4{margin:0 0 8px;font-size:12px;color:#56ffff;font-weight:500}
+  .ph{background:rgba(129,166,195,.15);border-radius:3px;height:16px;margin-bottom:6px}
+  .ph.short{width:60%}
+  .view3d{background:linear-gradient(135deg,#0d3350,#1d6f8f);border-radius:3px;height:210px;position:relative;display:flex;align-items:center;justify-content:center;color:#acd2f2;font-size:13px}
+  .legend{position:absolute;right:8px;bottom:8px;font-size:11px;background:rgba(5,17,42,.7);padding:4px 8px;border-radius:3px}
+  /* 流程 */
+  .flow{display:flex;align-items:center;gap:0;flex-wrap:wrap}
+  .step{border:1px solid var(--line);border-radius:4px;padding:8px 14px;background:#fff;font-size:13px}
+  .step.bad{border-color:#fdba74;background:#fff7ed}
+  .arrow{color:var(--sub);padding:0 8px}
+  /* 标注 */
+  .anno{margin-top:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:12px;color:var(--sub)}
+  .anno b{color:var(--ink)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--box2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>双高职教 · 选课排课系统</h1>
+  <p class="lead">产品图 v1 · 面向「AI+教育实训 / 3D 虚拟实训」岗位 · 12 个业务模块</p>
+
+  <h2>一、信息架构</h2>
+  <p class="note">四个分组：数据层 → 业务层 → 协同层 → 系统层。标 <span class="tag new">待建</span> 的是前端还没落地的模块。</p>
+  <div class="ia">
+    <div class="ia-group">
+      <h3>数据层</h3>
+      <div class="ia-item"><b>base 基础数据</b><code>教师/班级/课程/教室</code></div>
+      <div class="ia-item"><b>resource 资源</b><code>课件/题库/设备</code> <span class="tag new">待建</span></div>
+      <div class="ia-item"><b>user 用户</b><code>学生/教师/管理员</code> <span class="tag new">待建</span></div>
+    </div>
+    <div class="ia-group">
+      <h3>业务层</h3>
+      <div class="ia-item"><b>task 排课工作台</b><code>课表网格</code></div>
+      <div class="ia-item"><b>project 实训项目</b><code>课程项目</code> <span class="tag new">待建</span></div>
+      <div class="ia-item"><b>achievement 成绩</b><code>考核/学分</code> <span class="tag new">待建</span></div>
+    </div>
+    <div class="ia-group">
+      <h3>协同层</h3>
+      <div class="ia-item"><b>approval 审批</b><code>排课申请</code> <span class="tag new">待建</span></div>
+      <div class="ia-item"><b>message 消息</b><code>通知/待办</code> <span class="tag new">待建</span></div>
+      <div class="ia-item"><b>warn 预警</b><code>冲突/超限</code></div>
+    </div>
+    <div class="ia-group">
+      <h3>系统层</h3>
+      <div class="ia-item"><b>home 首页大屏</b><code>总览</code></div>
+      <div class="ia-item"><b>indicator 指标</b><code>利用率/课时</code></div>
+      <div class="ia-item"><b>system 系统</b><code>角色/字典/日志</code> <span class="tag new">待建</span></div>
+    </div>
+  </div>
+
+  <h2>二、排课工作台（task）</h2>
+  <p class="note">核心页面。5 天 × 6 节网格，支持按班级/教师/教室切换视角；拖拽排课，冲突即时标红并给出原因。</p>
+  <div class="frame">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">选课排课系统 / 排课工作台</span></div>
+    <div class="app">
+      <aside class="side">
+        <div>home 首页</div>
+        <div>base 基础数据</div>
+        <div class="on">task 排课工作台</div>
+        <div>approval 审批</div>
+        <div>warn 预警</div>
+        <div>indicator 指标</div>
+        <div>achievement 成绩</div>
+        <div>message 消息</div>
+        <div>system 系统</div>
+      </aside>
+      <main class="main">
+        <div class="toolbar">
+          <span class="chip on">按班级</span><span class="chip">按教师</span><span class="chip">按教室</span>
+          <span class="chip">机电一体化 2301 ▾</span><span class="chip">第 1 周 ▾</span>
+        </div>
+        <div class="grid">
+          <div class="cell head">节次</div>
+          <div class="cell head">周一</div><div class="cell head">周二</div><div class="cell head">周三</div><div class="cell head">周四</div><div class="cell head">周五</div>
+          <div class="cell head">1</div>
+          <div class="cell on">PLC 编程实训<br>A301</div><div class="cell"></div><div class="cell on">电工基础<br>B201</div><div class="cell"></div><div class="cell"></div>
+          <div class="cell head">2</div>
+          <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+          <div class="cell head">3</div>
+          <div class="cell"></div><div class="cell on">数据库原理<br>A302</div><div class="cell"></div><div class="cell clash">冲突：教师已排</div><div class="cell"></div>
+          <div class="cell head">4</div>
+          <div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="anno">
+    <div><b>冲突提示</b>：拖动后立即调用 POST /api/schedule，409 返回具体规则与原因，悬浮显示。</div>
+    <div><b>视图切换</b>：同一份排课数据，三种维度过滤（班级/教师/教室）。</div>
+  </div>
+
+  <h2>三、3D 实训楼大屏（home）</h2>
+  <p class="note">3D 场景按教室占用状态着色，点击教室弹出当天课表；左侧指标、右侧预警，对应 JD 的「3D 虚拟实训 + 监控大屏」。</p>
+  <div class="screen">
+    <div class="hd"><b>虚拟实训楼 · 实时占用</b><span style="font-size:12px">第 1 周 · 数据每 3 秒刷新</span></div>
+    <div class="cols">
+      <div>
+        <div class="panel"><h4>教室占用率</h4><div class="ph"></div><div class="ph short"></div><div class="ph short"></div></div>
+        <div class="panel" style="margin-top:12px"><h4>教师课时</h4><div class="ph"></div><div class="ph short"></div></div>
+      </div>
+      <div>
+        <div class="view3d">
+          3D 视口：实训楼 / 教室 / 设备模型
+          <div class="legend">■ 空闲　■ 使用中　■ 告警</div>
+        </div>
+      </div>
+      <div>
+        <div class="panel"><h4>冲突预警</h4><div class="ph"></div><div class="ph"></div><div class="ph short"></div></div>
+        <div class="panel" style="margin-top:12px"><h4>实时动态</h4><div class="ph"></div><div class="ph short"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="anno">
+    <div><b>3D 技术点</b>：Scene 场景图 / Raycaster 拾取 / 相机漫游 / 状态着色 / CSS2D 标签。</div>
+    <div><b>实时</b>：WebSocket 推送占用变化，与排课工作台双向联动。</div>
+  </div>
+
+  <h2>四、排课审批流（approval）</h2>
+  <p class="note">对应 JD「业务流程」。排课提交 → 冲突自动校验 → 教务审核 → 发布，异常可驳回并附原因。</p>
+  <div class="card">
+    <div class="flow">
+      <span class="step">教师提交排课</span><span class="arrow">→</span>
+      <span class="step">系统校验 6 条规则</span><span class="arrow">→</span>
+      <span class="step bad">冲突：转预警中心</span><span class="arrow">→</span>
+      <span class="step">教务审批</span><span class="arrow">→</span>
+      <span class="step">发布课表</span><span class="arrow">→</span>
+      <span class="step">消息通知</span>
+    </div>
+  </div>
+
+  <h2>五、岗位能力对照</h2>
+  <table>
+    <thead><tr><th>JD 要求</th><th>本产品对应</th><th>状态</th></tr></thead>
+    <tbody>
+      <tr><td>业务流程（权限/流程）</td><td>排课 6 条规则 + 审批流</td><td>后端已完成</td></tr>
+      <tr><td>Three.js 3D 场景</td><td>实训楼 3D + 教室拾取</td><td>待建</td></tr>
+      <tr><td>WebSocket 实时</td><td>排课/选课事件广播</td><td>后端已完成</td></tr>
+      <tr><td>监控大屏</td><td>home 首页大屏</td><td>待建</td></tr>
+      <tr><td>组件化沉淀</td><td>课表网格 / 3D 视口 / 预警卡组件</td><td>待建</td></tr>
+      <tr><td>私有化部署</td><td>单端口网关 + Nginx 配置</td><td>待建</td></tr>
+    </tbody>
+  </table>
+
+</div>
+</body>
+</html>
