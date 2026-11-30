@@ -41,6 +41,32 @@ node src/schedule.test.js     # 排课规则单测
 | GET | /api/stats | 教室占用率 / 教师课时 |
 | WS | /ws | 排课变更、选课人数实时广播 |
 
+## 审批流
+
+排课提交后进入状态机：
+
+```
+teacher 提交 → pending → 教务 approve → approved
+                       └→ 教务 reject  → rejected（附驳回原因）
+```
+
+- 只有 `approved` / `pending` 计入教室占用
+- 教师不能审批（403），重复审批返回 409
+- 状态变更通过 WebSocket 广播
+
+## 前端
+
+Vue3 + TS + Vite + Element Plus（暗色主题）+ Three.js
+
+```
+/v/      选课排课系统（登录后使用）
+/vapi/*  接口代理
+/vws     WebSocket 代理
+```
+
 ## 测试结果
 
-排课规则 7/7 通过；选课三类校验均生效。
+- 排课规则 7/7 通过
+- 鉴权 10/10 通过
+- 选课三类校验生效
+- 审批状态机：提交→通过/驳回→重复审批拦截 全部通过

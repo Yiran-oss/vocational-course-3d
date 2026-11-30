@@ -1,7 +1,10 @@
 export interface User { username: string; role: 'admin' | 'teacher' | 'student'; name: string }
 export interface Slot { week: number; day: number; period: number }
+export type ScheduleStatus = 'pending' | 'approved' | 'rejected'
 export interface Schedule {
   id: string; courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot
+  status: ScheduleStatus; submittedBy?: string; submittedAt?: string
+  reviewedBy?: string | null; reviewedAt?: string | null; comment?: string
 }
 export interface Meta {
   teachers: { id: string; name: string }[]
@@ -44,7 +47,11 @@ export const api = {
   me: () => request<{ user: User }>('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
   meta: () => request<Meta>('/meta'),
-  addSchedule: (payload: Omit<Schedule, 'id'>) =>
+  addSchedule: (payload: { courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot }) =>
     request<{ item: Schedule }>('/schedule', { method: 'POST', body: JSON.stringify(payload) }),
   removeSchedule: (id: string) => request(`/schedule/${id}`, { method: 'DELETE' }),
+  approveSchedule: (id: string, comment = '') =>
+    request(`/schedule/${id}/approve`, { method: 'POST', body: JSON.stringify({ comment }) }),
+  rejectSchedule: (id: string, comment = '') =>
+    request(`/schedule/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
 }

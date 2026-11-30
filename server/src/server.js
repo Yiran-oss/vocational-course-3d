@@ -28,7 +28,7 @@ const readBody = (req) => new Promise((resolve) => {
 function occupancy() {
   const totalSlots = 5 * 6 // 一周 5 天 × 6 节
   return db.rooms.map((room) => {
-    const used = db.schedules.filter((s) => s.roomId === room.id).length
+    const used = db.schedules.filter((s) => s.roomId === room.id && s.status !== 'rejected').length
     return { roomId: room.id, name: room.name, used, total: totalSlots, rate: +(used / totalSlots).toFixed(3) }
   })
 }
@@ -45,7 +45,8 @@ function stats() {
     rooms: occupancy(),
     teachers: teacherLoad(),
     totals: {
-      schedules: db.schedules.length,
+      schedules: db.schedules.filter((s) => s.status !== 'rejected').length,
+      pending: db.schedules.filter((s) => s.status === 'pending').length,
       courses: db.courses.length,
       enrollments: db.enrollments.length,
     },
@@ -119,10 +120,36 @@ const server = http.createServer(async (req, res) => {
       }
       const issues = detectConflicts(body, db)
       if (issues.length) return json(res, 409, { error: '排课冲突', issues })
-      const record = { id: 's' + ++seq, ...body }
+      const session = readSession(req.headers['x-token'])
+      const status = session?.role === 'admin' ? 'approved' : 'pending'
+      const record = {
+        id: 's' + ++seq, ...body, status,
+        submittedBy: session?.username ?? 'unknown',
+        submittedAt: new Date().toISOString(),
+        reviewedBy: status === 'approved' ? session?.username : null,
+        reviewedAt: status === 'approved' ? new Date().toISOString() : null,
+        comment: '',
+      }
       db.schedules.push(record)
       broadcast({ type: 'schedule:add', data: record, stats: stats() })
       return json(res, 201, { item: record })
+    }
+
+    // 审批：通过 / 驳回（仅 admin）
+    const review = path.match(/^\/api\/schedule\/([^/]+)\/(approve|reject)$/)
+    if (req.method === 'POST' && review) {
+      const [, id, action] = review
+      const record = db.schedules.find((s) => s.id === id)
+      if (!record) return json(res, 404, { error: '排课不存在' })
+      if (record.status !== 'pending') return json(res, 409, { error: '该排课不在待审状态' })
+      const body = await readBody(req)
+      const session = readSession(req.headers['x-token'])
+      record.status = action === 'approve' ? 'approved' : 'rejected'
+      record.reviewedBy = session?.username
+      record.reviewedAt = new Date().toISOString()
+      record.comment = body?.comment ?? ''
+      broadcast({ type: `schedule:${record.status}`, data: record, stats: stats() })
+      return json(res, 200, { item: record })
     }
 
     if (req.method === 'DELETE' && path.startsWith('/api/schedule/')) {

@@ -41,8 +41,8 @@ export const ROLE = { admin: 'admin', teacher: 'teacher', student: 'student' }
 export function canWrite(role, method, path) {
   if (role === ROLE.admin) return true
   if (role === ROLE.teacher) {
-    // 教师可提交/查看自己的排课申请
-    return (path === '/api/schedule' && (method === 'POST' || method === 'DELETE'))
+    // 教师只能提交/撤回自己的排课，不能审批
+    return path === '/api/schedule' && (method === 'POST' || method === 'DELETE')
   }
   return false // 学生只读（选课后置时再放开）
 }

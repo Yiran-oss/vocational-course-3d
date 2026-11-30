@@ -90,7 +90,7 @@ async function remove(id: string) {
 
       <template v-for="p in PERIODS" :key="p">
         <div class="head">{{ p }}</div>
-        <div v-for="(d, di) in DAYS" :key="d + p" class="cell" :class="{ on: !!cell(di + 1, p) }"
+        <div v-for="(d, di) in DAYS" :key="d + p" class="cell" :class="{ on: !!cell(di + 1, p), pending: cell(di + 1, p)?.status === 'pending' }"
           @dblclick="cell(di + 1, p) && remove(cell(di + 1, p)!.id)">
           <template v-if="cell(di + 1, p)">
             <b>{{ nameOf('courses', cell(di + 1, p)!.courseId) }}</b>
@@ -149,6 +149,7 @@ h2 { margin: 0; font-size: 16px; color: var(--title); margin-right: auto; }
   border: 1px solid var(--line); min-height: 28px; }
 .cell { border: 1px solid var(--line); min-height: 58px; padding: 4px 5px; background: rgba(8,32,56,.5); }
 .cell.on { background: rgba(41,180,203,.16); border-color: rgba(86,255,255,.5); }
+.cell.pending { border-style: dashed; }
 .cell b { display: block; color: var(--text-strong); font-weight: 500; font-size: 11px; }
 .cell span { display: block; font-size: 10px; color: var(--cyan); }
 .cell em { font-style: normal; font-size: 10px; opacity: .65; }
