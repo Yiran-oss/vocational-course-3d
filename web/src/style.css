@@ -4,7 +4,28 @@
   --text: #81a6c3; --text-strong: #acd2f2; --title: #72c1ff; --green: #43b996; --warn: #f97316;
   font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
+html.dark {
+  --el-color-primary: #29b4cb;
+  --el-color-primary-light-3: #4fc4d8;
+  --el-color-primary-light-5: #7ad3e2;
+  --el-color-primary-light-7: #a5e2ec;
+  --el-color-primary-light-8: #bbe9f1;
+  --el-color-primary-light-9: #d2f0f5;
+  --el-color-primary-dark-2: #218f9f;
+  --el-bg-color: #082038;
+  --el-bg-color-page: #05112a;
+  --el-bg-color-overlay: #05375a;
+  --el-text-color-primary: #acd2f2;
+  --el-text-color-regular: #81a6c3;
+  --el-text-color-secondary: #6f8fa8;
+  --el-border-color: rgba(81,169,201,.45);
+  --el-border-color-light: rgba(81,169,201,.28);
+  --el-border-color-lighter: rgba(81,169,201,.18);
+  --el-fill-color-blank: #082038;
+  --el-fill-color-light: rgba(41,180,203,.10);
+  --el-fill-color: rgba(41,180,203,.06);
+  --el-mask-color: rgba(5,17,42,.75);
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
 button { font-family: inherit; cursor: pointer; }
-input, select { font-family: inherit; }

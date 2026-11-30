@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { store, logout } from '../store'
 
 const route = useRoute()
@@ -16,37 +17,36 @@ const menus = computed(() => [
 
 async function doLogout() {
   await logout()
+  ElMessage.success('已退出')
   router.push('/login')
 }
 </script>
 
 <template>
-  <div class="layout">
-    <aside class="side">
+  <el-container class="layout">
+    <el-aside width="200px" class="side">
       <h2>选课排课</h2>
-      <nav>
-        <router-link v-for="m in menus" :key="m.key" :to="m.to"
-          :class="{ active: route.path === m.to }">{{ m.label }}</router-link>
-      </nav>
+      <el-menu :default-active="route.path" router class="menu">
+        <el-menu-item v-for="m in menus" :key="m.key" :index="m.to">{{ m.label }}</el-menu-item>
+      </el-menu>
       <div class="who">
-        <span>{{ store.user?.name }} · {{ store.user?.role }}</span>
-        <button @click="doLogout">退出</button>
+        <span>{{ store.user?.name }}</span>
+        <el-tag size="small" effect="dark">{{ store.user?.role }}</el-tag>
+        <el-button size="small" text @click="doLogout">退出</el-button>
       </div>
-    </aside>
-    <main class="main"><router-view /></main>
-  </div>
+    </el-aside>
+    <el-main class="main"><router-view /></el-main>
+  </el-container>
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: 180px 1fr; height: 100vh; }
+.layout { height: 100vh; }
 .side { background: var(--panel); border-right: 1px solid var(--line);
-  display: flex; flex-direction: column; padding: 16px 10px; }
-h2 { margin: 0 0 18px; font-size: 16px; color: var(--title); letter-spacing: 2px; text-align: center; }
-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-a { padding: 9px 12px; color: var(--text); text-decoration: none; font-size: 13px; border: 1px solid transparent; }
-a:hover { background: rgba(41,180,203,.1); }
-a.active { background: rgba(41,180,203,.18); color: var(--cyan); border-color: var(--line); }
-.who { display: flex; flex-direction: column; gap: 6px; font-size: 12px; padding: 8px 4px; border-top: 1px solid var(--line); }
-.who button { padding: 5px; background: transparent; border: 1px solid var(--line); color: var(--text); }
-.main { overflow: auto; padding: 16px 18px; }
+  display: flex; flex-direction: column; }
+h2 { margin: 0; padding: 16px 0; text-align: center; font-size: 16px;
+  color: var(--title); letter-spacing: 2px; }
+.menu { flex: 1; border-right: 0; background: transparent; }
+.who { display: flex; align-items: center; gap: 8px; justify-content: center;
+  padding: 12px 8px; border-top: 1px solid var(--line); font-size: 12px; }
+.main { padding: 16px 18px; overflow: auto; }
 </style>
