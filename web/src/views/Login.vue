@@ -67,19 +67,19 @@ async function submit() {
 .login { display: grid; grid-template-columns: 1.1fr 1fr; height: 100vh; }
 
 .hero { position: relative; overflow: hidden; display: flex; align-items: center; padding: 0 8vw;
-  background: radial-gradient(ellipse at 20% 20%, #17324f, #0a1626 70%); }
+  background: radial-gradient(ellipse at 20% 20%, #1d2a3f, #11151c 70%); }
 .hero::after { content: ''; position: absolute; inset: 0;
-  background-image: linear-gradient(rgba(41,180,203,.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(41,180,203,.05) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(64,158,255,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(64,158,255,.06) 1px, transparent 1px);
   background-size: 40px 40px; }
 .hero-inner { position: relative; z-index: 1; max-width: 460px; }
 .tag { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px;
-  color: #7fe0f0; background: rgba(41,180,203,.12); border: 1px solid rgba(41,180,203,.3); }
+  color: #a0cfff; background: rgba(64,158,255,.12); border: 1px solid rgba(64,158,255,.3); }
 .hero h1 { margin: 18px 0 14px; font-size: 40px; line-height: 1.25; color: #eaf4fb; font-weight: 600; letter-spacing: -.5px; }
 .hero p { margin: 0 0 22px; color: #8fa8bf; font-size: 14px; }
 .hero ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .hero li { display: flex; align-items: center; gap: 8px; color: #9fb4c9; font-size: 13px; }
-.hero li i { width: 6px; height: 6px; border-radius: 50%; background: #29b4cb; }
+.hero li i { width: 6px; height: 6px; border-radius: 50%; background: #409eff; }
 
 .form-side { display: grid; place-items: center; background: #fff; }
 .form-box { width: 340px; }

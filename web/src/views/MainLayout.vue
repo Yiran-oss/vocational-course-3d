@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  DataBoard, Files, Calendar, Warning, DocumentChecked,
+  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton,
 } from '@element-plus/icons-vue'
 import { store, logout } from '../store'
 
@@ -18,8 +18,7 @@ const menus = [
   { to: '/approval', label: '排课审批', icon: DocumentChecked },
 ]
 
-const current = computed(() => menus.find((m) => m.to === route.path))
-
+const current = computed(() => menus.find((m) => m.to === route.path)?.label ?? '')
 const roleText = computed(() => ({
   admin: '教务管理员', teacher: '教师', student: '学生',
 } as Record<string, string>)[store.user?.role ?? ''] ?? '')
@@ -32,84 +31,65 @@ async function doLogout() {
 </script>
 
 <template>
-  <div class="shell">
-    <aside class="side">
-      <div class="brand">
-        <span class="logo">职</span>
-        <div>
-          <b>选课排课</b>
-          <small>Vocational Course</small>
-        </div>
+  <el-container class="layout">
+    <el-aside width="210px" class="aside">
+      <div class="logo">
+        <div class="mark">职</div>
+        <span>选课排课系统</span>
       </div>
 
-      <nav class="nav">
-        <router-link v-for="m in menus" :key="m.to" :to="m.to" class="nav-item"
-          :class="{ active: route.path === m.to }">
-          <el-icon :size="16"><component :is="m.icon" /></el-icon>
+      <el-menu :default-active="route.path" router class="menu"
+        background-color="#191a20" text-color="#bdbdc0"
+        active-text-color="#ffffff" active-background-color="#000000">
+        <el-menu-item v-for="m in menus" :key="m.to" :index="m.to">
+          <el-icon><component :is="m.icon" /></el-icon>
           <span>{{ m.label }}</span>
-        </router-link>
-      </nav>
+        </el-menu-item>
+      </el-menu>
+    </el-aside>
 
-      <div class="user">
-        <div class="avatar">{{ store.user?.name?.[0] ?? 'U' }}</div>
-        <div class="info">
-          <b>{{ store.user?.name }}</b>
-          <small>{{ roleText }}</small>
-        </div>
-        <el-button size="small" text class="logout" @click="doLogout">退出</el-button>
-      </div>
-    </aside>
-
-    <div class="content">
-      <header class="topbar">
+    <el-container>
+      <el-header class="header" height="55px">
         <div class="crumb">
-          <span>选课排课</span><em>/</em><b>{{ current?.label ?? '' }}</b>
+          <span>首页</span>
+          <el-icon class="sep"><i /></el-icon>
+          <b>{{ current }}</b>
         </div>
         <div class="right">
           <el-tag size="small" type="success" effect="plain">第 1 周</el-tag>
-          <span class="date">{{ new Date().toLocaleDateString('zh-CN') }}</span>
+          <div class="user">
+            <span class="name">{{ store.user?.name }}</span>
+            <span class="role">{{ roleText }}</span>
+          </div>
+          <el-button link :icon="SwitchButton" @click="doLogout">退出</el-button>
         </div>
-      </header>
-      <main class="main"><router-view /></main>
-    </div>
-  </div>
+      </el-header>
+
+      <el-main class="main"><router-view /></el-main>
+    </el-container>
+  </el-container>
 </template>
 
 <style scoped>
-.shell { display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
+.layout { height: 100vh; }
+.aside { background: var(--aside-bg); display: flex; flex-direction: column; }
+.logo { height: 55px; display: flex; align-items: center; gap: 10px; padding: 0 18px;
+  color: #e5eaf3; font-size: 15px; font-weight: 600; letter-spacing: .5px; }
+.mark { width: 26px; height: 26px; border-radius: 5px; display: grid; place-items: center;
+  background: var(--el-color-primary); color: #fff; font-size: 14px; font-weight: 700; }
+.menu { flex: 1; border-right: 0; }
+.menu :deep(.el-menu-item) { height: 46px; line-height: 46px; margin: 2px 8px; border-radius: 5px; font-size: 13px; }
+.menu :deep(.el-menu-item.is-active) { background: #000 !important; color: #fff; }
+.menu :deep(.el-menu-item:hover) { background: #000 !important; }
 
-/* 侧边：深色品牌区 */
-.side { background: var(--brand-900); display: flex; flex-direction: column; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 16px; }
-.logo { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px;
-  background: linear-gradient(135deg, #29b4cb, #0f8fa8); color: #05111f; font-weight: 700; }
-.brand b { display: block; color: #e8f1f8; font-size: 14px; letter-spacing: .5px; }
-.brand small { color: #6f88a3; font-size: 10px; letter-spacing: .5px; }
-
-.nav { flex: 1; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
-.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 7px;
-  color: #9fb4c9; text-decoration: none; font-size: 13px; transition: background .16s ease, color .16s ease; }
-.nav-item:hover { background: rgba(255,255,255,.05); color: #dbe7f2; }
-.nav-item.active { background: rgba(41,180,203,.16); color: #7fe0f0; box-shadow: inset 2px 0 0 #29b4cb; }
-
-.user { display: flex; align-items: center; gap: 9px; padding: 12px 14px;
-  border-top: 1px solid rgba(255,255,255,.07); }
-.avatar { width: 28px; height: 28px; border-radius: 50%; background: #1b3550; color: #9fd7e6;
-  display: grid; place-items: center; font-size: 12px; }
-.info { flex: 1; min-width: 0; }
-.info b { display: block; color: #e8f1f8; font-size: 12px; font-weight: 500;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info small { color: #6f88a3; font-size: 10px; }
-.logout { color: #8aa3bb !important; }
-
-/* 内容：浅色 */
-.content { display: flex; flex-direction: column; min-width: 0; }
-.topbar { height: 52px; flex: 0 0 52px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 24px; background: #fff; border-bottom: 1px solid var(--border); }
-.crumb { font-size: 13px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.header { background: var(--header-bg); border-bottom: 1px solid var(--header-border);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.crumb { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); }
 .crumb b { color: var(--text-1); font-weight: 600; }
-.crumb em { font-style: normal; color: #c8cfd9; }
-.right { display: flex; align-items: center; gap: 12px; }
-.date { font-size: 12px; color: var(--text-3); }
-.main { flex: 1; overflow: auto; padding: 22px 24px; }
+.sep { color: #d0d3d9; font-size: 12px; }
+.right { display: flex; align-items: center; gap: 16px; }
+.user { display: flex; align-items: center; gap: 8px; }
+.name { font-size: 13px; color: var(--text-1); }
+.role { font-size: 12px; color: var(--text-3); }
+.main { background: var(--page-bg); padding: 20px; overflow: auto; }
 </style>

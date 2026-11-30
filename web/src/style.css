@@ -1,62 +1,75 @@
 :root {
-  /* 侧边品牌色（深） */
-  --brand-900: #0a1626;
-  --brand-800: #0f2137;
-  --brand-700: #16324f;
-  /* 内容区（浅） */
-  --bg-page: #f4f6f9;
-  --bg-card: #ffffff;
-  --border: #e5e8ee;
-  --border-soft: #eef1f5;
-  --text-1: #1f2a37;
-  --text-2: #5b6779;
-  --text-3: #8b95a5;
-  --primary: #0f8fa8;
-  --primary-soft: #e6f4f7;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --radius: 8px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 12px rgba(16, 24, 40, .04);
-
+  /* 布局 */
+  --aside-bg: #191a20;
+  --aside-border: #414243;
+  --aside-text: #bdbdc0;
+  --header-bg: #ffffff;
+  --header-text: #303133;
+  --header-border: #e4e7ed;
+  --page-bg: #f0f2f5;
+  --card-bg: #ffffff;
+  --card-border: #e4e7ed;
+  --text-1: #303133;
+  --text-2: #606266;
+  --text-3: #909399;
+  --radius: 6px;
   font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   font-size: 14px;
-  color: var(--text-1);
+  color: #303133;
   -webkit-font-smoothing: antialiased;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg-page); color: var(--text-1); }
+body { margin: 0; background: var(--page-bg); color: var(--text-1); }
 
-/* Element Plus 主题对齐 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #d4d7de; border-radius: 20px; }
+
+/* Element Plus 主题 */
 :root {
-  --el-color-primary: #0f8fa8;
-  --el-color-primary-light-3: #43a9bd;
-  --el-color-primary-light-5: #7cc4d2;
-  --el-color-primary-light-7: #b5dfe6;
-  --el-color-primary-light-8: #d1ecf0;
-  --el-color-primary-light-9: #e6f4f7;
-  --el-color-primary-dark-2: #0b7286;
-  --el-border-radius-base: 6px;
-  --el-font-size-base: 14px;
-  --el-text-color-primary: #1f2a37;
-  --el-text-color-regular: #5b6779;
-  --el-border-color: #e5e8ee;
-  --el-border-color-light: #eef1f5;
-  --el-fill-color-blank: #ffffff;
-  --el-bg-color: #ffffff;
+  --el-color-primary: #409eff;
+  --el-color-primary-light-3: #79bbff;
+  --el-color-primary-light-5: #a0cfff;
+  --el-color-primary-light-7: #c6e2ff;
+  --el-color-primary-light-8: #d9ecff;
+  --el-color-primary-light-9: #ecf5ff;
+  --el-color-primary-dark-2: #337ecc;
+  --el-border-radius-base: 4px;
+  --el-border-color: #dcdfe6;
+  --el-border-color-light: #e4e7ed;
+  --el-text-color-primary: #303133;
+  --el-text-color-regular: #606266;
 }
 
-/* 通用页面结构 */
+/* 页面容器 */
 .page { max-width: 1440px; margin: 0 auto; }
-.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-.page-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
-.page-head .sub { font-size: 13px; color: var(--text-3); margin-top: 4px; }
-.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+.page-head h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.2px; }
+.page-head .sub { margin-top: 6px; font-size: 13px; color: var(--text-3); }
+
+/* 卡片（对齐 Geeker 风格：细边框 + 无重阴影） */
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); }
 .card + .card { margin-top: 16px; }
-.card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
-.card-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.card-body { padding: 18px; }
+.card-head { display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.card-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-1); }
+.card-body { padding: 20px; }
+
 .num { font-variant-numeric: tabular-nums; }
-.el-table { --el-table-border-color: var(--border-soft); --el-table-header-bg-color: #fafbfc; }
+.el-table { --el-table-header-bg-color: #fafafa; }
 .el-table th.el-table__cell { font-weight: 600; color: var(--text-2); }
+
+/* 兼容别名（组件里用的旧变量名） */
+:root {
+  --primary: var(--el-color-primary);
+  --primary-soft: var(--el-color-primary-light-9);
+  --text-strong: var(--text-1);
+  --border: var(--el-border-color-light);
+  --border-soft: var(--el-border-color-lighter);
+  --success: #67c23a;
+  --warning: #e6a23c;
+  --danger: #f56c6c;
+  --teal: var(--el-color-primary);
+  --line: var(--el-border-color-light);
+  --panel: #ffffff;
+}

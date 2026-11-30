@@ -147,6 +147,6 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 .lessons { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .lessons li { padding: 9px 0; border-bottom: 1px solid var(--border-soft); }
 .lessons b { display: block; color: var(--text-1); font-weight: 600; }
-.lessons span { color: var(--primary); font-size: 11px; }
+.lessons span { color: var(--el-color-primary); font-size: 11px; }
 .lessons em { display: block; font-style: normal; font-size: 11px; color: var(--text-3); }
 </style>
