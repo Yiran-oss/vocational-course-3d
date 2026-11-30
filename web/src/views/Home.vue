@@ -2,28 +2,35 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { store, refreshMeta } from '../store'
 import Scene3D, { type RoomView } from '../components/Scene3D.vue'
+import DeviceViewer, { type Part } from '../components/DeviceViewer.vue'
 
+const tab = ref<'building' | 'device'>('building')
 const selected = ref<RoomView | null>(null)
+const part = ref<Part | null>(null)
 const connected = ref(false)
 let ws: WebSocket | null = null
 let retry = 0
 
-/** 由排课数据推导每间教室的实时状态 */
+const PARTS: Part[] = [
+  { id: 'base', name: '实训台体', spec: '1800×800mm 钢架结构' },
+  { id: 'cabinet', name: '控制柜', spec: '西门子 S7-1200 安装位' },
+  { id: 'plc', name: 'PLC 模块', spec: 'CPU 1214C · 14DI/10DO' },
+  { id: 'screen', name: 'HMI 触摸屏', spec: '7 寸 · 以太网通讯' },
+  { id: 'motor', name: '三相异步电机', spec: '0.75kW · 380V' },
+  { id: 'belt', name: '传送带机构', spec: '行程 1200mm · 变频调速' },
+]
+
 const rooms = computed<RoomView[]>(() => {
   const m = store.meta
   if (!m) return []
   return m.rooms.map((r) => {
-    const lessons = m.schedules.filter((s) => s.roomId === r.id)
-    const clazz = m.classes
+    const lessons = m.schedules.filter((s) => s.roomId === r.id && s.status !== 'rejected')
     const over = lessons.some((s) => {
-      const c = clazz.find((x) => x.id === s.classId)
+      const c = m.classes.find((x) => x.id === s.classId)
       return (c?.size ?? 0) > r.capacity
     })
     return {
-      id: r.id,
-      name: r.name,
-      capacity: r.capacity,
-      lessons: lessons.length,
+      id: r.id, name: r.name, capacity: r.capacity, lessons: lessons.length,
       status: over ? 'alert' : lessons.length > 0 ? 'busy' : 'idle',
     }
   })
@@ -43,10 +50,10 @@ function connect() {
   ws.onmessage = async (ev) => {
     try {
       const msg = JSON.parse(ev.data)
-      if (msg.type === 'schedule:add' || msg.type === 'schedule:remove' || msg.type === 'enroll') {
+      if (['schedule:add', 'schedule:remove', 'schedule:approved', 'schedule:rejected', 'enroll'].includes(msg.type)) {
         await refreshMeta()
       }
-    } catch { /* 忽略非 JSON */ }
+    } catch { /* ignore */ }
   }
 }
 
@@ -57,40 +64,61 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 <template>
   <div class="home">
     <div class="head">
-      <h2>虚拟实训楼 · 实时占用</h2>
+      <h2>{{ tab === 'building' ? '虚拟实训楼 · 实时占用' : 'PLC 实训台 · 设备分解' }}</h2>
       <div class="meta">
         <span class="dot" :class="{ on: connected }" />
         <span>{{ connected ? '实时同步中' : '连接中…' }}</span>
         <el-tag size="small" type="info">本周排课 {{ total }}</el-tag>
+        <el-radio-group v-model="tab" size="small">
+          <el-radio-button label="building">实训楼</el-radio-button>
+          <el-radio-button label="device">设备</el-radio-button>
+        </el-radio-group>
       </div>
     </div>
 
     <div class="body">
       <div class="stage">
-        <Scene3D :rooms="rooms" @select="selected = $event" />
-        <div class="legend">
-          <span><i class="idle" />空闲</span>
-          <span><i class="busy" />使用中</span>
-          <span><i class="alert" />超员告警</span>
-        </div>
-        <div class="hint">拖拽旋转 · 滚轮缩放 · 点击教室查看</div>
+        <Scene3D v-show="tab === 'building'" :rooms="rooms" @select="selected = $event" />
+        <DeviceViewer v-if="tab === 'device'" :parts="PARTS" @select="part = $event" />
+
+        <template v-if="tab === 'building'">
+          <div class="legend">
+            <span><i class="idle" />空闲</span>
+            <span><i class="busy" />使用中</span>
+            <span><i class="alert" />超员告警</span>
+          </div>
+          <div class="hint">拖拽旋转 · 滚轮缩放 · 点击教室查看</div>
+        </template>
+        <div v-else class="hint">拖拽旋转 · 点击部件查看参数 · 支持分解视图</div>
       </div>
 
       <aside class="detail">
-        <template v-if="selected">
-          <h3>{{ selected.name }}</h3>
-          <p class="cap">{{ selected.capacity }} 座 · 本周 {{ selected.lessons }} 节课</p>
-          <el-divider />
-          <div v-if="!selected.lessons" class="empty">本周暂无排课</div>
-          <ul v-else class="lessons">
-            <li v-for="s in store.meta?.schedules.filter(x => x.roomId === selected!.id)" :key="s.id">
-              <b>{{ store.meta?.courses.find(c => c.id === s.courseId)?.name }}</b>
-              <span>周{{ '一二三四五'[s.slot.day - 1] }} 第{{ s.slot.period }}节</span>
-              <em>{{ store.meta?.teachers.find(t => t.id === s.teacherId)?.name }}</em>
-            </li>
-          </ul>
+        <template v-if="tab === 'building'">
+          <template v-if="selected">
+            <h3>{{ selected.name }}</h3>
+            <p class="cap">{{ selected.capacity }} 座 · 本周 {{ selected.lessons }} 节课</p>
+            <el-divider />
+            <div v-if="!selected.lessons" class="empty">本周暂无排课</div>
+            <ul v-else class="lessons">
+              <li v-for="s in store.meta?.schedules.filter(x => x.roomId === selected!.id && x.status !== 'rejected')" :key="s.id">
+                <b>{{ store.meta?.courses.find(c => c.id === s.courseId)?.name }}</b>
+                <span>周{{ '一二三四五'[s.slot.day - 1] }} 第{{ s.slot.period }}节</span>
+                <em>{{ store.meta?.teachers.find(t => t.id === s.teacherId)?.name }}</em>
+              </li>
+            </ul>
+          </template>
+          <div v-else class="empty">点击左侧任意教室查看课表</div>
         </template>
-        <div v-else class="empty">点击左侧任意教室查看课表</div>
+
+        <template v-else>
+          <template v-if="part">
+            <h3>{{ part.name }}</h3>
+            <p class="cap">部件参数</p>
+            <el-divider />
+            <p class="spec">{{ part.spec }}</p>
+          </template>
+          <div v-else class="empty">点击 3D 场景中的部件查看参数</div>
+        </template>
       </aside>
     </div>
   </div>
@@ -113,6 +141,7 @@ h2 { margin: 0; font-size: 16px; color: var(--title); }
 .detail { border: 2px solid var(--line); background: var(--panel); padding: 14px; overflow: auto; }
 .detail h3 { margin: 0 0 4px; font-size: 15px; color: var(--cyan); }
 .cap { margin: 0; font-size: 12px; opacity: .75; }
+.spec { font-size: 13px; color: var(--text-strong); }
 .empty { font-size: 12px; opacity: .6; text-align: center; padding: 24px 0; }
 .lessons { list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .lessons li { padding: 8px 0; border-bottom: 1px dashed rgba(81,169,201,.2); }
