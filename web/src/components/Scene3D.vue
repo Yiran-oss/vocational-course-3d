@@ -21,121 +21,191 @@ let camera: THREE.PerspectiveCamera
 let controls: OrbitControls
 let raf = 0
 
-interface RoomNode {
-  group: THREE.Group
-  plate: THREE.Mesh
-  statusLight: THREE.Mesh
-  label: CSS2DObject
-}
+interface RoomNode { group: THREE.Group; light: THREE.Mesh; label: CSS2DObject }
 const nodes = new Map<string, RoomNode>()
 
-/** 中性色板：接近真实室内场景 */
-const C = {
-  bg: 0xf2f4f7,
-  floor: 0xe6eaef,
-  wall: 0xf7f9fb,
-  wallLine: 0xd6dce4,
-  desk: 0xcdd5df,
-  deskTop: 0xe9edf2,
-  equip: 0xb9c4d1,
-  idle: 0x9aa7b5,
-  busy: 0x2fa8d8,
-  alert: 0xe8894a,
+/* ---------- 程序化贴图：木纹 / 墙面 / 地砖 ---------- */
+function woodTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256; c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#c8a27a'
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 90; i++) {
+    const y = Math.random() * 256
+    g.strokeStyle = `rgba(${120 + Math.random() * 40}, ${80 + Math.random() * 30}, ${45 + Math.random() * 25}, ${0.06 + Math.random() * 0.12})`
+    g.lineWidth = 1 + Math.random() * 2
+    g.beginPath()
+    g.moveTo(0, y)
+    g.bezierCurveTo(80, y + (Math.random() - 0.5) * 8, 180, y + (Math.random() - 0.5) * 8, 256, y + (Math.random() - 0.5) * 6)
+    g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
 }
+
+function plankTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 512; c.height = 512
+  const g = c.getContext('2d')!
+  g.fillStyle = '#e3d7c6'; g.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 8; i++) {
+    const y = i * 64
+    g.fillStyle = i % 2 ? 'rgba(200,180,155,.35)' : 'rgba(225,212,196,.5)'
+    g.fillRect(0, y, 512, 62)
+    g.strokeStyle = 'rgba(150,130,105,.35)'; g.lineWidth = 1
+    g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(3, 3)
+  return t
+}
+
+function wallTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 128; c.height = 128
+  const g = c.getContext('2d')!
+  g.fillStyle = '#f7f5f2'; g.fillRect(0, 0, 128, 128)
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(${200 + Math.random() * 30}, ${195 + Math.random() * 30}, ${188 + Math.random() * 28}, .18)`
+    g.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(4, 2)
+  return t
+}
+
+const texWood = { v: null as THREE.CanvasTexture | null }
+const texPlank = { v: null as THREE.CanvasTexture | null }
+const texWall = { v: null as THREE.CanvasTexture | null }
+
+/* ---------- 房间 ---------- */
+const ROOM_W = 6.6, ROOM_D = 5.2, WALL_H = 2.7
 
 function buildRoom(room: RoomView, x: number, z: number) {
   const group = new THREE.Group()
   group.position.set(x, 0, z)
 
-  // 房间地面
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: texWall.v, color: 0xffffff, roughness: 0.95, metalness: 0,
+  })
+
+  // 地面（浅木地板）
   const plate = new THREE.Mesh(
-    new THREE.BoxGeometry(6.4, 0.16, 5),
-    new THREE.MeshStandardMaterial({ color: C.floor, roughness: 0.95 }),
+    new THREE.BoxGeometry(ROOM_W, 0.14, ROOM_D),
+    new THREE.MeshStandardMaterial({ map: texPlank.v, roughness: 0.78 }),
   )
-  plate.position.y = 0.08
+  plate.position.y = 0.07
   plate.receiveShadow = true
   plate.userData.roomId = room.id
   group.add(plate)
 
-  // 三面矮墙（玻璃隔断感）
-  const wallMat = new THREE.MeshStandardMaterial({
-    color: C.wall, roughness: 0.6, metalness: 0.05,
-    transparent: true, opacity: 0.92,
-  })
-  const back = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.6, 0.12), wallMat)
-  back.position.set(0, 1.3, -2.44); back.castShadow = true; back.receiveShadow = true
+  // 后墙 + 左墙 + 前矮墙
+  const back = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, WALL_H, 0.14), wallMat)
+  back.position.set(0, WALL_H / 2, -ROOM_D / 2 + 0.07)
+  back.castShadow = true; back.receiveShadow = true
   group.add(back)
 
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 5), wallMat)
-  left.position.set(-3.14, 1.3, 0); left.castShadow = true
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.14, WALL_H, ROOM_D), wallMat)
+  left.position.set(-ROOM_W / 2 + 0.07, WALL_H / 2, 0)
+  left.castShadow = true; left.receiveShadow = true
   group.add(left)
 
-  // 前排矮墙（不挡视线）
-  const front = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 0.1),
-    new THREE.MeshStandardMaterial({ color: C.wallLine, roughness: 0.8 }))
-  front.position.set(0, 0.25, 2.45)
+  const front = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.55, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0xded7cd, roughness: 0.9 }))
+  front.position.set(0, 0.28, ROOM_D / 2 - 0.06)
+  front.castShadow = true
   group.add(front)
 
-  // 实训台：两排，每排 3 张
-  const deskMat = new THREE.MeshStandardMaterial({ color: C.deskTop, roughness: 0.7 })
-  const legMat = new THREE.MeshStandardMaterial({ color: C.desk, roughness: 0.8 })
+  // 白板
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.05 }))
+  board.position.set(0.4, 1.65, -ROOM_D / 2 + 0.16)
+  board.castShadow = true
+  group.add(board)
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.4, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0xb8b2a8, roughness: 0.6, metalness: 0.4 }))
+  frame.position.set(0.4, 1.65, -ROOM_D / 2 + 0.13)
+  group.add(frame)
+
+  // 实训桌：两排三列，木桌面 + 金属腿 + 显示器 + 椅子
+  const topMat = new THREE.MeshStandardMaterial({ map: texWood.v, roughness: 0.55, metalness: 0.05 })
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x8d949c, roughness: 0.4, metalness: 0.7 })
+  const chairMat = new THREE.MeshStandardMaterial({ color: 0x5b6470, roughness: 0.7 })
+
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 3; c++) {
       const desk = new THREE.Group()
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.75), deskMat)
-      top.position.y = 0.78; top.castShadow = true; top.receiveShadow = true
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.8), topMat)
+      top.position.y = 0.76
+      top.castShadow = true; top.receiveShadow = true
       desk.add(top)
-      for (const [dx, dz] of [[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.78, 0.07), legMat)
-        leg.position.set(dx, 0.39, dz); leg.castShadow = true
+
+      for (const [dx, dz] of [[-0.68, -0.32], [0.68, -0.32], [-0.68, 0.32], [0.68, 0.32]]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.76, 0.06), legMat)
+        leg.position.set(dx, 0.38, dz)
+        leg.castShadow = true
         desk.add(leg)
       }
-      // 桌面设备
-      const equip = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.32),
-        new THREE.MeshStandardMaterial({ color: C.equip, roughness: 0.5, metalness: 0.3 }))
-      equip.position.set(0.35, 0.98, 0); equip.castShadow = true
-      desk.add(equip)
 
-      desk.position.set(-1.9 + c * 1.9, 0, -1.2 + r * 2.2)
+      // 显示器：底座 + 支架 + 屏
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.03, 16), legMat)
+      base.position.set(0.35, 0.82, -0.12); desk.add(base)
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.05), legMat)
+      stem.position.set(0.35, 0.95, -0.12); desk.add(stem)
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.34, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.35, metalness: 0.2 }))
+      screen.position.set(0.35, 1.16, -0.12); screen.castShadow = true
+      desk.add(screen)
+
+      // 椅子
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.44), chairMat)
+      seat.position.set(0.35, 0.46, 0.42); seat.castShadow = true
+      desk.add(seat)
+      const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.06), chairMat)
+      backrest.position.set(0.35, 0.68, 0.62); backrest.castShadow = true
+      desk.add(backrest)
+
+      desk.position.set(-1.95 + c * 1.95, 0, -1.25 + r * 2.25)
       desk.userData.roomId = room.id
       group.add(desk)
-      // 让整张桌子可点
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.8),
+
+      // 点击热区
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 1.1),
         new THREE.MeshBasicMaterial({ visible: false }))
-      hit.position.copy(desk.position).setY(0.55)
+      hit.position.set(desk.position.x, 0.65, desk.position.z + 0.3)
       hit.userData.roomId = room.id
       group.add(hit)
     }
   }
 
-  // 状态指示灯
-  const statusLight = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 20, 16),
-    new THREE.MeshStandardMaterial({ color: C.idle, emissive: C.idle, emissiveIntensity: 0.6 }),
-  )
-  statusLight.position.set(2.6, 2.2, -2.3)
-  group.add(statusLight)
+  // 状态灯（门框上的小灯）
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14),
+    new THREE.MeshStandardMaterial({ color: 0x9aa7b5, emissive: 0x9aa7b5, emissiveIntensity: 0.4 }))
+  light.position.set(ROOM_W / 2 - 0.5, 2.15, -ROOM_D / 2 + 0.2)
+  group.add(light)
 
   // 标签
   const el = document.createElement('div')
   el.className = 'room-tag'
-  el.innerHTML = `<b>${room.name}</b>`
   const label = new CSS2DObject(el)
-  label.position.set(0, 3.1, -2.4)
+  label.position.set(0, WALL_H + 0.5, -ROOM_D / 2)
   group.add(label)
 
   scene.add(group)
-  nodes.set(room.id, { group, plate, statusLight, label })
+  nodes.set(room.id, { group, light, label })
 }
 
 function paint() {
   for (const room of props.rooms) {
     const node = nodes.get(room.id)
     if (!node) continue
-    const color = room.status === 'alert' ? C.alert : room.status === 'busy' ? C.busy : C.idle
-    const mat = node.statusLight.material as THREE.MeshStandardMaterial
-    mat.color.setHex(color)
-    mat.emissive.setHex(color)
+    const color = room.status === 'alert' ? 0xe8894a : room.status === 'busy' ? 0x3aa6d0 : 0x9aa7b5
+    const mat = node.light.material as THREE.MeshStandardMaterial
+    mat.color.setHex(color); mat.emissive.setHex(color)
     const el = node.label.element as HTMLElement
     el.dataset.status = room.status
     el.innerHTML = `<b>${room.name}</b><i>${room.lessons} 节 · ${room.capacity} 座</i>`
@@ -144,21 +214,26 @@ function paint() {
 
 function buildScene() {
   if (!host.value) return
-  const w = host.value.clientWidth
-  const h = host.value.clientHeight
+  const w = host.value.clientWidth, h = host.value.clientHeight
+
+  texWood.v = woodTexture()
+  texPlank.v = plankTexture()
+  texWall.v = wallTexture()
 
   scene = new THREE.Scene()
-  scene.background = new THREE.Color(C.bg)
-  scene.fog = new THREE.Fog(C.bg, 38, 70)
+  scene.background = new THREE.Color(0xf4f2ef)
+  scene.fog = new THREE.Fog(0xf4f2ef, 46, 82)
 
-  camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 300)
-  camera.position.set(16, 17, 22)
+  camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 300)
+  camera.position.set(17, 18, 24)
 
   renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(w, h)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
   host.value.appendChild(renderer.domElement)
 
   labelRenderer = new CSS2DRenderer()
@@ -173,45 +248,50 @@ function buildScene() {
   controls.enableDamping = true
   controls.dampingFactor = 0.07
   controls.minDistance = 12
-  controls.maxDistance = 52
+  controls.maxDistance = 56
   controls.maxPolarAngle = Math.PI / 2.35
-  controls.target.set(0, 0.6, 0)
+  controls.target.set(0, 0.8, 0)
 
-  // 光照：环境 + 主光（投影）+ 补光
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xdde3ea, 1.5))
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2)
-  sun.position.set(14, 22, 10)
+  // 光照：天光 + 暖主光（投影）+ 冷补光
+  scene.add(new THREE.HemisphereLight(0xfff8ef, 0xcfc6ba, 1.25))
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.4)
+  sun.position.set(16, 24, 12)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = -24
-  sun.shadow.camera.right = 24
-  sun.shadow.camera.top = 24
-  sun.shadow.camera.bottom = -24
-  sun.shadow.bias = -0.0005
+  sun.shadow.camera.left = -26
+  sun.shadow.camera.right = 26
+  sun.shadow.camera.top = 26
+  sun.shadow.camera.bottom = -26
+  sun.shadow.bias = -0.0006
   scene.add(sun)
+  const fill = new THREE.DirectionalLight(0xdce9f5, 0.55)
+  fill.position.set(-14, 10, -12)
+  scene.add(fill)
 
-  // 地面
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 90),
-    new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 1 }),
+  // 走廊地面
+  const corridor = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 70),
+    new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 1 }),
   )
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = 0
-  ground.receiveShadow = true
-  scene.add(ground)
+  corridor.rotation.x = -Math.PI / 2
+  corridor.position.y = 0
+  corridor.receiveShadow = true
+  scene.add(corridor)
 
-  const grid = new THREE.GridHelper(70, 70, 0xd3dae2, 0xe2e7ed)
-  ;(grid.material as THREE.Material).transparent = true
-  ;(grid.material as THREE.Material).opacity = 0.55
-  grid.position.y = 0.01
-  scene.add(grid)
+  // 中央过道（略深）
+  const aisle = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 3.2),
+    new THREE.MeshStandardMaterial({ color: 0xd9d2c6, roughness: 0.95 }),
+  )
+  aisle.rotation.x = -Math.PI / 2
+  aisle.position.set(0, 0.005, 0)
+  aisle.receiveShadow = true
+  scene.add(aisle)
 
-  // 2 行 2 列摆放（按房间数自适应）
-  const cols = 2
+  // 2×2 摆放
   props.rooms.forEach((room, i) => {
-    const c = i % cols
-    const r = Math.floor(i / cols)
-    buildRoom(room, (c - 0.5) * 11, (r - 0.5) * 9.4)
+    const c = i % 2, r = Math.floor(i / 2)
+    buildRoom(room, (c - 0.5) * 11.5, (r - 0.5) * 10.4)
   })
 
   paint()
@@ -229,8 +309,7 @@ function onPick(e: PointerEvent) {
   pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
   raycaster.setFromCamera(pointer, camera)
-  const hit = raycaster.intersectObjects(scene.children, true)
-  for (const h of hit) {
+  for (const h of raycaster.intersectObjects(scene.children, true)) {
     const roomId = h.object.userData?.roomId
     if (roomId) {
       const room = props.rooms.find((r) => r.id === roomId)
@@ -243,11 +322,11 @@ function onPick(e: PointerEvent) {
 function animate() {
   raf = requestAnimationFrame(animate)
   controls?.update()
-  const t = Date.now() / 600
+  const t = Date.now() / 620
   for (const [id, node] of nodes) {
     const room = props.rooms.find((r) => r.id === id)
-    const mat = node.statusLight.material as THREE.MeshStandardMaterial
-    mat.emissiveIntensity = room?.status === 'alert' ? 0.5 + Math.abs(Math.sin(t)) * 1.2 : 0.6
+    const mat = node.light.material as THREE.MeshStandardMaterial
+    mat.emissiveIntensity = room?.status === 'alert' ? 0.5 + Math.abs(Math.sin(t)) * 1.3 : 0.45
   }
   renderer?.render(scene, camera)
   labelRenderer?.render(scene, camera)
@@ -255,8 +334,7 @@ function animate() {
 
 function onResize() {
   if (!host.value) return
-  const w = host.value.clientWidth
-  const h = host.value.clientHeight
+  const w = host.value.clientWidth, h = host.value.clientHeight
   camera.aspect = w / h
   camera.updateProjectionMatrix()
   renderer.setSize(w, h)
@@ -279,15 +357,14 @@ watch(() => props.rooms, paint, { deep: true })
 </template>
 
 <style scoped>
-.scene3d { position: relative; width: 100%; height: 100%; min-height: 400px; overflow: hidden; background: #f2f4f7; }
+.scene3d { position: relative; width: 100%; height: 100%; min-height: 400px; overflow: hidden; background: #f4f2ef; }
 .scene3d :deep(.room-tag) {
-  padding: 3px 8px; font-size: 11px; line-height: 1.35; text-align: center;
-  background: rgba(255,255,255,.94); border: 1px solid #dfe4ea; border-radius: 4px;
-  color: #2b3440; box-shadow: 0 2px 6px rgba(20,30,45,.08); white-space: nowrap;
+  padding: 3px 9px; font-size: 11px; line-height: 1.35; text-align: center;
+  background: rgba(255,255,255,.95); border: 1px solid #e0dcd5; border-radius: 4px;
+  color: #2b3440; box-shadow: 0 2px 8px rgba(60,45,30,.10); white-space: nowrap;
 }
 .scene3d :deep(.room-tag b) { display: block; font-weight: 600; font-size: 11px; }
-.scene3d :deep(.room-tag i) { font-style: normal; font-size: 10px; color: #7b8794; }
-.scene3d :deep(.room-tag[data-status='busy']) { border-color: #9dd3ea; }
+.scene3d :deep(.room-tag i) { font-style: normal; font-size: 10px; color: #8a857d; }
 .scene3d :deep(.room-tag[data-status='alert']) { border-color: #f0b27a; }
 .scene3d :deep(.room-tag[data-status='alert']) b { color: #b45309; }
 </style>
