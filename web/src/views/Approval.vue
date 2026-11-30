@@ -5,7 +5,6 @@ import { api, type Schedule } from '../api'
 import { store, refreshMeta } from '../store'
 
 const busy = ref('')
-
 const pending = computed(() => (store.meta?.schedules ?? []).filter((s) => s.status === 'pending'))
 const history = computed(() => (store.meta?.schedules ?? []).filter((s) => s.status !== 'pending'))
 const isAdmin = computed(() => store.user?.role === 'admin')
@@ -35,55 +34,59 @@ async function act(s: Schedule, kind: 'approve' | 'reject') {
     await refreshMeta()
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '操作失败')
-  } finally {
-    busy.value = ''
-  }
+  } finally { busy.value = '' }
 }
 </script>
 
 <template>
-  <div>
-    <h2>排课审批</h2>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h1>排课审批</h1>
+        <div class="sub">教师提交的排课需教务审核后生效</div>
+      </div>
+      <el-tag v-if="pending.length" type="warning" effect="light">{{ pending.length }} 条待审</el-tag>
+    </div>
 
-    <el-alert v-if="!isAdmin" class="tip" type="info" :closable="false" show-icon
+    <el-alert v-if="!isAdmin" type="info" :closable="false" show-icon class="readonly"
       title="当前角色只读，审批操作仅教务管理员可执行。" />
 
-    <el-card shadow="never" class="block">
-      <template #header>待审核（{{ pending.length }}）</template>
-      <el-table :data="pending" size="small" border empty-text="暂无待审核排课">
-        <el-table-column label="课程"><template #default="{ row }">{{ nameOf('courses', row.courseId) }}</template></el-table-column>
-        <el-table-column label="班级"><template #default="{ row }">{{ nameOf('classes', row.classId) }}</template></el-table-column>
-        <el-table-column label="教师"><template #default="{ row }">{{ nameOf('teachers', row.teacherId) }}</template></el-table-column>
-        <el-table-column label="时间"><template #default="{ row }">{{ timeOf(row) }}</template></el-table-column>
-        <el-table-column label="提交人" prop="submittedBy" width="100" />
-        <el-table-column label="操作" width="170">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" :disabled="!isAdmin || busy === row.id"
-              @click="act(row, 'approve')">通过</el-button>
-            <el-button size="small" type="danger" plain :disabled="!isAdmin || busy === row.id"
-              @click="act(row, 'reject')">驳回</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+    <div class="card">
+      <div class="card-head"><h3>待审核</h3></div>
+      <div class="card-body">
+        <el-table :data="pending" empty-text="暂无待审核排课">
+          <el-table-column label="课程"><template #default="{ row }">{{ nameOf('courses', row.courseId) }}</template></el-table-column>
+          <el-table-column label="班级"><template #default="{ row }">{{ nameOf('classes', row.classId) }}</template></el-table-column>
+          <el-table-column label="教师"><template #default="{ row }">{{ nameOf('teachers', row.teacherId) }}</template></el-table-column>
+          <el-table-column label="时间"><template #default="{ row }">{{ timeOf(row) }}</template></el-table-column>
+          <el-table-column label="提交人" prop="submittedBy" width="110" />
+          <el-table-column label="操作" width="180" align="right">
+            <template #default="{ row }">
+              <el-button size="small" type="primary" :disabled="!isAdmin || busy === row.id" @click="act(row, 'approve')">通过</el-button>
+              <el-button size="small" plain :disabled="!isAdmin || busy === row.id" @click="act(row, 'reject')">驳回</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </div>
 
-    <el-card shadow="never" class="block">
-      <template #header>审批记录（{{ history.length }}）</template>
-      <el-table :data="history" size="small" border>
-        <el-table-column label="课程"><template #default="{ row }">{{ nameOf('courses', row.courseId) }}</template></el-table-column>
-        <el-table-column label="时间"><template #default="{ row }">{{ timeOf(row) }}</template></el-table-column>
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }"><el-tag size="small" :type="tagType(row.status)">{{ tagText(row.status) }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="审核人" prop="reviewedBy" width="110" />
-        <el-table-column label="意见" prop="comment" min-width="140" />
-      </el-table>
-    </el-card>
+    <div class="card">
+      <div class="card-head"><h3>审批记录</h3></div>
+      <div class="card-body">
+        <el-table :data="history">
+          <el-table-column label="课程"><template #default="{ row }">{{ nameOf('courses', row.courseId) }}</template></el-table-column>
+          <el-table-column label="时间"><template #default="{ row }">{{ timeOf(row) }}</template></el-table-column>
+          <el-table-column label="状态" width="110">
+            <template #default="{ row }"><el-tag size="small" :type="tagType(row.status)" effect="light">{{ tagText(row.status) }}</el-tag></template>
+          </el-table-column>
+          <el-table-column label="审核人" prop="reviewedBy" width="120" />
+          <el-table-column label="意见" prop="comment" min-width="160" />
+        </el-table>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-h2 { margin: 0 0 12px; font-size: 16px; color: var(--title); }
-.tip { margin-bottom: 12px; }
-.block { background: transparent; border: 2px solid var(--line); margin-bottom: 14px; }
+.readonly { margin-bottom: 16px; }
 </style>

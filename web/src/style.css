@@ -1,31 +1,62 @@
 :root {
-  --bg: #05112a; --panel: #082038; --card: #05375a;
-  --line: rgba(81,169,201,.45); --teal: #29b4cb; --cyan: #56ffff;
-  --text: #81a6c3; --text-strong: #acd2f2; --title: #72c1ff; --green: #43b996; --warn: #f97316;
+  /* 侧边品牌色（深） */
+  --brand-900: #0a1626;
+  --brand-800: #0f2137;
+  --brand-700: #16324f;
+  /* 内容区（浅） */
+  --bg-page: #f4f6f9;
+  --bg-card: #ffffff;
+  --border: #e5e8ee;
+  --border-soft: #eef1f5;
+  --text-1: #1f2a37;
+  --text-2: #5b6779;
+  --text-3: #8b95a5;
+  --primary: #0f8fa8;
+  --primary-soft: #e6f4f7;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 12px rgba(16, 24, 40, .04);
+
   font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  color: var(--text-1);
+  -webkit-font-smoothing: antialiased;
 }
-html.dark {
-  --el-color-primary: #29b4cb;
-  --el-color-primary-light-3: #4fc4d8;
-  --el-color-primary-light-5: #7ad3e2;
-  --el-color-primary-light-7: #a5e2ec;
-  --el-color-primary-light-8: #bbe9f1;
-  --el-color-primary-light-9: #d2f0f5;
-  --el-color-primary-dark-2: #218f9f;
-  --el-bg-color: #082038;
-  --el-bg-color-page: #05112a;
-  --el-bg-color-overlay: #05375a;
-  --el-text-color-primary: #acd2f2;
-  --el-text-color-regular: #81a6c3;
-  --el-text-color-secondary: #6f8fa8;
-  --el-border-color: rgba(81,169,201,.45);
-  --el-border-color-light: rgba(81,169,201,.28);
-  --el-border-color-lighter: rgba(81,169,201,.18);
-  --el-fill-color-blank: #082038;
-  --el-fill-color-light: rgba(41,180,203,.10);
-  --el-fill-color: rgba(41,180,203,.06);
-  --el-mask-color: rgba(5,17,42,.75);
-}
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
-button { font-family: inherit; cursor: pointer; }
+body { margin: 0; background: var(--bg-page); color: var(--text-1); }
+
+/* Element Plus 主题对齐 */
+:root {
+  --el-color-primary: #0f8fa8;
+  --el-color-primary-light-3: #43a9bd;
+  --el-color-primary-light-5: #7cc4d2;
+  --el-color-primary-light-7: #b5dfe6;
+  --el-color-primary-light-8: #d1ecf0;
+  --el-color-primary-light-9: #e6f4f7;
+  --el-color-primary-dark-2: #0b7286;
+  --el-border-radius-base: 6px;
+  --el-font-size-base: 14px;
+  --el-text-color-primary: #1f2a37;
+  --el-text-color-regular: #5b6779;
+  --el-border-color: #e5e8ee;
+  --el-border-color-light: #eef1f5;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color: #ffffff;
+}
+
+/* 通用页面结构 */
+.page { max-width: 1440px; margin: 0 auto; }
+.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.page-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+.page-head .sub { font-size: 13px; color: var(--text-3); margin-top: 4px; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card + .card { margin-top: 16px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+.card-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.card-body { padding: 18px; }
+.num { font-variant-numeric: tabular-nums; }
+.el-table { --el-table-border-color: var(--border-soft); --el-table-header-bg-color: #fafbfc; }
+.el-table th.el-table__cell { font-weight: 600; color: var(--text-2); }

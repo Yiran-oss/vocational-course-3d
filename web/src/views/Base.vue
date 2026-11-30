@@ -1,31 +1,55 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { User, School, Reading, OfficeBuilding } from '@element-plus/icons-vue'
 import { store } from '../store'
 
 const m = computed(() => store.meta)
-const tabs = computed(() => [
-  { key: 'teachers', label: '教师', rows: (m.value?.teachers ?? []).map((t) => ({ a: t.name, b: t.id })), head: ['姓名', '编码'] },
-  { key: 'classes', label: '班级', rows: (m.value?.classes ?? []).map((c) => ({ a: c.name, b: `${c.size} 人` })), head: ['班级', '人数'] },
-  { key: 'courses', label: '课程', rows: (m.value?.courses ?? []).map((k) => ({ a: k.name, b: k.roomType })), head: ['课程', '教室要求'] },
-  { key: 'rooms', label: '教室', rows: (m.value?.rooms ?? []).map((r) => ({ a: r.name, b: `${r.capacity} 座` })), head: ['教室', '容量'] },
+
+const cards = computed(() => [
+  { key: 'teachers', title: '教师', icon: User, count: m.value?.teachers.length ?? 0,
+    cols: [{ label: '姓名', prop: 'name' }, { label: '编码', prop: 'id' }],
+    rows: (m.value?.teachers ?? []) as unknown as Record<string, string>[] },
+  { key: 'classes', title: '班级', icon: School, count: m.value?.classes.length ?? 0,
+    cols: [{ label: '班级', prop: 'name' }, { label: '人数', prop: 'size' }],
+    rows: (m.value?.classes ?? []) as unknown as Record<string, string>[] },
+  { key: 'courses', title: '课程', icon: Reading, count: m.value?.courses.length ?? 0,
+    cols: [{ label: '课程', prop: 'name' }, { label: '教室要求', prop: 'roomType' }],
+    rows: (m.value?.courses ?? []) as unknown as Record<string, string>[] },
+  { key: 'rooms', title: '教室', icon: OfficeBuilding, count: m.value?.rooms.length ?? 0,
+    cols: [{ label: '教室', prop: 'name' }, { label: '容量', prop: 'capacity' }],
+    rows: (m.value?.rooms ?? []) as unknown as Record<string, string>[] },
 ])
 </script>
 
 <template>
-  <div>
-    <h2>基础数据</h2>
-    <el-tabs type="border-card" class="tabs">
-      <el-tab-pane v-for="t in tabs" :key="t.key" :label="`${t.label}（${t.rows.length}）`">
-        <el-table :data="t.rows" size="small" border>
-          <el-table-column prop="a" :label="t.head[0]" />
-          <el-table-column prop="b" :label="t.head[1]" />
-        </el-table>
-      </el-tab-pane>
-    </el-tabs>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h1>基础数据</h1>
+        <div class="sub">教师、班级、课程、教室的维护视图</div>
+      </div>
+    </div>
+
+    <el-row :gutter="16">
+      <el-col v-for="c in cards" :key="c.key" :span="12" class="col">
+        <div class="card">
+          <div class="card-head">
+            <h3><el-icon class="ico"><component :is="c.icon" /></el-icon>{{ c.title }}</h3>
+            <el-tag size="small" effect="plain">{{ c.count }} 条</el-tag>
+          </div>
+          <div class="card-body">
+            <el-table :data="c.rows" size="default" :show-header="true">
+              <el-table-column v-for="col in c.cols" :key="col.prop" :label="col.label" :prop="col.prop" />
+            </el-table>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <style scoped>
-h2 { margin: 0 0 14px; font-size: 16px; color: var(--title); }
-.tabs { background: transparent; }
+.col { margin-bottom: 16px; }
+.card-head h3 { display: flex; align-items: center; gap: 8px; }
+.ico { color: var(--primary); }
 </style>

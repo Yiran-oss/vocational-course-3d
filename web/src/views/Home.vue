@@ -62,14 +62,17 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 </script>
 
 <template>
-  <div class="home">
-    <div class="head">
-      <h2>{{ tab === 'building' ? '虚拟实训楼 · 实时占用' : 'PLC 实训台 · 设备分解' }}</h2>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h1>虚拟实训楼</h1>
+        <div class="sub">教室占用与设备状态实时可视化 · 数据来自排课引擎</div>
+      </div>
       <div class="meta">
         <span class="dot" :class="{ on: connected }" />
         <span>{{ connected ? '实时同步中' : '连接中…' }}</span>
-        <el-tag size="small" type="info">本周排课 {{ total }}</el-tag>
-        <el-radio-group v-model="tab" size="small">
+        <el-tag size="small" effect="plain">本周排课 {{ total }}</el-tag>
+        <el-radio-group v-model="tab">
           <el-radio-button label="building">实训楼</el-radio-button>
           <el-radio-button label="device">设备</el-radio-button>
         </el-radio-group>
@@ -77,7 +80,7 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
     </div>
 
     <div class="body">
-      <div class="stage">
+      <div class="stage card">
         <Scene3D v-show="tab === 'building'" :rooms="rooms" @select="selected = $event" />
         <DeviceViewer v-if="tab === 'device'" :parts="PARTS" @select="part = $event" />
 
@@ -92,7 +95,7 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
         <div v-else class="hint">拖拽旋转 · 点击部件查看参数 · 支持分解视图</div>
       </div>
 
-      <aside class="detail">
+      <aside class="detail card">
         <template v-if="tab === 'building'">
           <template v-if="selected">
             <h3>{{ selected.name }}</h3>
@@ -125,27 +128,25 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 </template>
 
 <style scoped>
-.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-h2 { margin: 0; font-size: 16px; color: var(--title); }
-.meta { display: flex; align-items: center; gap: 10px; font-size: 12px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #5c86a8; }
-.dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
-.body { display: grid; grid-template-columns: 1fr 300px; gap: 14px; height: calc(100vh - 130px); min-height: 420px; }
-.stage { position: relative; border: 2px solid var(--line); background: #05112a; }
-.legend { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 12px; font-size: 11px; color: var(--text); }
+.meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #c8cfd9; }
+.dot.on { background: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,.15); }
+.body { display: grid; grid-template-columns: 1fr 300px; gap: 16px; height: calc(100vh - 180px); min-height: 420px; }
+.stage { position: relative; background: #05112a; overflow: hidden; }
+.legend { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 12px; font-size: 11px; color: #9fb4c9; }
 .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; }
 .legend .idle { background: #1c3b52; }
 .legend .busy { background: #29b4cb; }
 .legend .alert { background: #f97316; }
 .hint { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: #4d7a9e; }
-.detail { border: 2px solid var(--line); background: var(--panel); padding: 14px; overflow: auto; }
-.detail h3 { margin: 0 0 4px; font-size: 15px; color: var(--cyan); }
-.cap { margin: 0; font-size: 12px; opacity: .75; }
-.spec { font-size: 13px; color: var(--text-strong); }
-.empty { font-size: 12px; opacity: .6; text-align: center; padding: 24px 0; }
+.detail { padding: 16px 18px; overflow: auto; }
+.detail h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.cap { margin: 0; font-size: 12px; color: var(--text-3); }
+.spec { font-size: 13px; color: var(--text-2); }
+.empty { font-size: 12px; color: var(--text-3); text-align: center; padding: 28px 0; }
 .lessons { list-style: none; margin: 0; padding: 0; font-size: 12px; }
-.lessons li { padding: 8px 0; border-bottom: 1px dashed rgba(81,169,201,.2); }
-.lessons b { display: block; color: var(--text-strong); font-weight: 500; }
-.lessons span { color: var(--cyan); font-size: 11px; }
-.lessons em { display: block; font-style: normal; font-size: 11px; opacity: .65; }
+.lessons li { padding: 9px 0; border-bottom: 1px solid var(--border-soft); }
+.lessons b { display: block; color: var(--text-1); font-weight: 600; }
+.lessons span { color: var(--primary); font-size: 11px; }
+.lessons em { display: block; font-style: normal; font-size: 11px; color: var(--text-3); }
 </style>
