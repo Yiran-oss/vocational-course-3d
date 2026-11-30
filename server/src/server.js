@@ -1,0 +1,142 @@
+import http from 'node:http'
+import { WebSocketServer } from 'ws'
+import { seed } from './seed.js'
+import { detectConflicts } from './schedule.js'
+import { slotKey } from './model.js'
+
+const PORT = Number(process.argv[2] || 9200)
+const db = seed()
+let seq = 100
+
+// ---------- 工具 ----------
+const json = (res, code, body) => {
+  res.writeHead(code, {
+    'content-type': 'application/json; charset=utf-8',
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': '*',
+  })
+  res.end(JSON.stringify(body))
+}
+const readBody = (req) => new Promise((resolve) => {
+  let buf = ''
+  req.on('data', (c) => (buf += c))
+  req.on('end', () => { try { resolve(JSON.parse(buf || '{}')) } catch { resolve({}) } })
+})
+
+// 教室占用率：已排节次 / 总节次（按房间统计）
+function occupancy() {
+  const totalSlots = 5 * 6 // 一周 5 天 × 6 节
+  return db.rooms.map((room) => {
+    const used = db.schedules.filter((s) => s.roomId === room.id).length
+    return { roomId: room.id, name: room.name, used, total: totalSlots, rate: +(used / totalSlots).toFixed(3) }
+  })
+}
+
+function teacherLoad() {
+  return db.teachers.map((t) => {
+    const lessons = db.schedules.filter((s) => s.teacherId === t.id).length
+    return { id: t.id, name: t.name, lessons, maxHours: t.maxHours, over: lessons > t.maxHours }
+  })
+}
+
+function stats() {
+  return {
+    rooms: occupancy(),
+    teachers: teacherLoad(),
+    totals: {
+      schedules: db.schedules.length,
+      courses: db.courses.length,
+      enrollments: db.enrollments.length,
+    },
+  }
+}
+
+// ---------- WebSocket 广播 ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost')
+  const path = url.pathname
+
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end() }
+
+  try {
+    if (req.method === 'GET' && path === '/api/meta') {
+      return json(res, 200, {
+        teachers: db.teachers, classes: db.classes, courses: db.courses,
+        rooms: db.rooms, schedules: db.schedules, stats: stats(),
+      })
+    }
+
+    if (req.method === 'GET' && path === '/api/schedule') {
+      const { classId, teacherId, roomId } = Object.fromEntries(url.searchParams)
+      let rows = db.schedules
+      if (classId) rows = rows.filter((s) => s.classId === classId)
+      if (teacherId) rows = rows.filter((s) => s.teacherId === teacherId)
+      if (roomId) rows = rows.filter((s) => s.roomId === roomId)
+      return json(res, 200, { items: rows })
+    }
+
+    if (req.method === 'POST' && path === '/api/schedule') {
+      const body = await readBody(req)
+      if (!body.courseId || !body.classId || !body.teacherId || !body.roomId || !body.slot) {
+        return json(res, 400, { error: '缺少必填字段' })
+      }
+      const issues = detectConflicts(body, db)
+      if (issues.length) return json(res, 409, { error: '排课冲突', issues })
+      const record = { id: 's' + ++seq, ...body }
+      db.schedules.push(record)
+      broadcast({ type: 'schedule:add', data: record, stats: stats() })
+      return json(res, 201, { item: record })
+    }
+
+    if (req.method === 'DELETE' && path.startsWith('/api/schedule/')) {
+      const id = path.split('/').pop()
+      const i = db.schedules.findIndex((s) => s.id === id)
+      if (i < 0) return json(res, 404, { error: '排课不存在' })
+      const [removed] = db.schedules.splice(i, 1)
+      broadcast({ type: 'schedule:remove', data: removed, stats: stats() })
+      return json(res, 200, { removed: true })
+    }
+
+    // 选课：容量 + 时间冲突 + 学分上限
+    if (req.method === 'POST' && path === '/api/enroll') {
+      const { studentId, scheduleId } = await readBody(req)
+      const target = db.schedules.find((s) => s.id === scheduleId)
+      if (!target) return json(res, 404, { error: '排课不存在' })
+      const course = db.courses.find((c) => c.id === target.courseId)
+
+      const enrolled = db.enrollments.filter((e) => e.scheduleId === scheduleId)
+      if (enrolled.length >= course.capacity) {
+        return json(res, 409, { error: '人数已满', enrolled: enrolled.length, capacity: course.capacity })
+      }
+      const mine = db.enrollments.filter((e) => e.studentId === studentId)
+      if (mine.some((e) => e.scheduleId === scheduleId)) {
+        return json(res, 409, { error: '已选过该课程' })
+      }
+      const clash = mine
+        .map((e) => db.schedules.find((s) => s.id === e.scheduleId))
+        .find((s) => s && slotKey(s.slot) === slotKey(target.slot))
+      if (clash) return json(res, 409, { error: '上课时间冲突', with: clash.id })
+
+      db.enrollments.push({ studentId, scheduleId, at: new Date().toISOString() })
+      const count = db.enrollments.filter((e) => e.scheduleId === scheduleId).length
+      broadcast({ type: 'enroll', data: { scheduleId, studentId, count, capacity: course.capacity } })
+      return json(res, 201, { count, capacity: course.capacity })
+    }
+
+    if (req.method === 'GET' && path === '/api/stats') return json(res, 200, stats())
+
+    json(res, 404, { error: 'Not Found' })
+  } catch (err) {
+    json(res, 500, { error: String(err) })
+  }
+})
+
+const wss = new WebSocketServer({ server, path: '/ws' })
+function broadcast(msg) {
+  const text = JSON.stringify(msg)
+  for (const client of wss.clients) if (client.readyState === 1) client.send(text)
+}
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`vocational-course server: http://127.0.0.1:${PORT}  ws://127.0.0.1:${PORT}/ws`)
+})
