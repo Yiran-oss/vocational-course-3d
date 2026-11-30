@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api, type Schedule } from '../api'
 import { store, refreshMeta } from '../store'
@@ -7,6 +8,7 @@ import { store, refreshMeta } from '../store'
 const DAYS = ['周一', '周二', '周三', '周四', '周五']
 const PERIODS = [1, 2, 3, 4, 5, 6]
 
+const route = useRoute()
 const view = ref<'class' | 'teacher' | 'room'>('class')
 const selected = ref('c1')
 const form = ref({ courseId: 'k1', teacherId: 't1', roomId: 'r1', day: 1, period: 1 })
@@ -63,6 +65,15 @@ async function add() {
     busy.value = false
   }
 }
+
+/** 从预警中心跳转：?room=r3 时自动切到该教室视角 */
+onMounted(() => {
+  const room = route.query.room as string | undefined
+  if (room) {
+    view.value = 'room'
+    selected.value = room
+  }
+})
 
 async function remove(id: string) {
   await api.removeSchedule(id).catch(() => {})

@@ -32,9 +32,12 @@ export function seed() {
       { id: 'r4', name: '实训楼 A205', capacity: 30, types: ['实训室'] },
     ],
     schedules: [
-      { id: 's1', courseId: 'k1', classId: 'c1', teacherId: 't1', roomId: 'r1', slot: { week: 1, day: 1, period: 1 } },
-      { id: 's2', courseId: 'k2', classId: 'c2', teacherId: 't2', roomId: 'r2', slot: { week: 1, day: 1, period: 1 } },
-      { id: 's3', courseId: 'k3', classId: 'c2', teacherId: 't4', roomId: 'r2', slot: { week: 1, day: 2, period: 3 } },
+      { id: 's1', courseId: 'k1', classId: 'c1', teacherId: 't1', roomId: 'r1', slot: { week: 1, day: 1, period: 1 }, status: 'approved', submittedBy: 'admin' },
+      { id: 's2', courseId: 'k2', classId: 'c2', teacherId: 't2', roomId: 'r2', slot: { week: 1, day: 1, period: 1 }, status: 'approved', submittedBy: 'admin' },
+      { id: 's3', courseId: 'k3', classId: 'c2', teacherId: 't4', roomId: 'r2', slot: { week: 1, day: 2, period: 3 }, status: 'approved', submittedBy: 'admin' },
+      // 下面两条是故意留的问题数据，用于演示预警中心
+      { id: 's4', courseId: 'k4', classId: 'c3', teacherId: 't3', roomId: 'r3', slot: { week: 1, day: 3, period: 2 }, status: 'approved', submittedBy: 'admin' },
+      { id: 's5', courseId: 'k5', classId: 'c1', teacherId: 't1', roomId: 'r4', slot: { week: 1, day: 4, period: 2 }, status: 'pending', submittedBy: 'teacher' },
     ],
     enrollments: [],
   }

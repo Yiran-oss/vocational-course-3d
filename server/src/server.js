@@ -40,6 +40,63 @@ function teacherLoad() {
   })
 }
 
+/**
+ * 预警规则：从当前数据推导需要人工处理的问题。
+ * 级别：P1 阻断（数据错误）/ P2 需处理（资源超限）/ P3 提醒（积压）
+ */
+function warnings() {
+  const list = []
+  const active = db.schedules.filter((s) => s.status !== 'rejected')
+
+  for (const s of active) {
+    const clazz = db.classes.find((c) => c.id === s.classId)
+    const room = db.rooms.find((r) => r.id === s.roomId)
+    const course = db.courses.find((c) => c.id === s.courseId)
+    if (!clazz || !room) continue
+    if (clazz.size > room.capacity) {
+      list.push({
+        level: 'P1',
+        rule: 'room-capacity',
+        message: `${clazz.name}（${clazz.size} 人）排入 ${room.name}（${room.capacity} 座），超员 ${clazz.size - room.capacity} 人`,
+        target: { scheduleId: s.id, roomId: s.roomId, courseId: s.courseId, label: course?.name ?? '' },
+      })
+    }
+    if (room.types && course && !room.types.includes(course.roomType)) {
+      list.push({
+        level: 'P2',
+        rule: 'room-type',
+        message: `「${course.name}」要求 ${course.roomType}，实际排在 ${room.name}（${room.types.join('/')}）`,
+        target: { scheduleId: s.id, roomId: s.roomId, label: course.name },
+      })
+    }
+  }
+
+  for (const t of db.teachers) {
+    const lessons = active.filter((s) => s.teacherId === t.id).length
+    if (lessons > t.maxHours) {
+      list.push({
+        level: 'P2',
+        rule: 'teacher-hours',
+        message: `${t.name} 已排 ${lessons} 节，超过上限 ${t.maxHours} 节`,
+        target: { teacherId: t.id, label: t.name },
+      })
+    }
+  }
+
+  const pending = active.filter((s) => s.status === 'pending').length
+  if (pending > 0) {
+    list.push({
+      level: 'P3',
+      rule: 'pending-backlog',
+      message: `有 ${pending} 条排课待审核`,
+      target: { label: '审批中心' },
+    })
+  }
+
+  const order = { P1: 0, P2: 1, P3: 2 }
+  return list.sort((a, b) => order[a.level] - order[b.level])
+}
+
 function stats() {
   return {
     rooms: occupancy(),
@@ -188,6 +245,16 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && path === '/api/stats') return json(res, 200, stats())
+
+    if (req.method === 'GET' && path === '/api/warnings') {
+      const list = warnings()
+      return json(res, 200, {
+        items: list,
+        summary: { P1: list.filter((w) => w.level === 'P1').length,
+                   P2: list.filter((w) => w.level === 'P2').length,
+                   P3: list.filter((w) => w.level === 'P3').length },
+      })
+    }
 
     json(res, 404, { error: 'Not Found' })
   } catch (err) {

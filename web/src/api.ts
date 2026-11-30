@@ -15,6 +15,13 @@ export interface Meta {
   stats: { rooms: { roomId: string; name: string; used: number; rate: number }[]; totals: { schedules: number } }
 }
 
+export interface Warning {
+  level: 'P1' | 'P2' | 'P3'
+  rule: string
+  message: string
+  target: { scheduleId?: string; roomId?: string; teacherId?: string; courseId?: string; label?: string }
+}
+
 const BASE = '/vapi'
 
 export const token = {
@@ -47,6 +54,7 @@ export const api = {
   me: () => request<{ user: User }>('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
   meta: () => request<Meta>('/meta'),
+  warnings: () => request<{ items: Warning[]; summary: Record<string, number> }>('/warnings'),
   addSchedule: (payload: { courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot }) =>
     request<{ item: Schedule }>('/schedule', { method: 'POST', body: JSON.stringify(payload) }),
   removeSchedule: (id: string) => request(`/schedule/${id}`, { method: 'DELETE' }),
