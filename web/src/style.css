@@ -1,0 +1,10 @@
+:root {
+  --bg: #05112a; --panel: #082038; --card: #05375a;
+  --line: rgba(81,169,201,.45); --teal: #29b4cb; --cyan: #56ffff;
+  --text: #81a6c3; --text-strong: #acd2f2; --title: #72c1ff; --green: #43b996; --warn: #f97316;
+  font-family: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+button { font-family: inherit; cursor: pointer; }
+input, select { font-family: inherit; }

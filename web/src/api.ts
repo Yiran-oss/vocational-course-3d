@@ -1,0 +1,50 @@
+export interface User { username: string; role: 'admin' | 'teacher' | 'student'; name: string }
+export interface Slot { week: number; day: number; period: number }
+export interface Schedule {
+  id: string; courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot
+}
+export interface Meta {
+  teachers: { id: string; name: string }[]
+  classes: { id: string; name: string; size: number }[]
+  courses: { id: string; name: string; roomType: string }[]
+  rooms: { id: string; name: string; capacity: number }[]
+  schedules: Schedule[]
+  stats: { rooms: { roomId: string; name: string; used: number; rate: number }[]; totals: { schedules: number } }
+}
+
+const BASE = '/vapi'
+
+export const token = {
+  get: () => localStorage.getItem('vc-token') || '',
+  set: (t: string) => localStorage.setItem('vc-token', t),
+  clear: () => localStorage.removeItem('vc-token'),
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(BASE + path, {
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(token.get() ? { 'x-token': token.get() } : {}),
+      ...(init.headers || {}),
+    },
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(body.error || `HTTP ${res.status}`) as Error & { issues?: unknown }
+    err.issues = body.issues
+    throw err
+  }
+  return body as T
+}
+
+export const api = {
+  login: (username: string, password: string) =>
+    request<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  me: () => request<{ user: User }>('/auth/me'),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  meta: () => request<Meta>('/meta'),
+  addSchedule: (payload: Omit<Schedule, 'id'>) =>
+    request<{ item: Schedule }>('/schedule', { method: 'POST', body: JSON.stringify(payload) }),
+  removeSchedule: (id: string) => request(`/schedule/${id}`, { method: 'DELETE' }),
+}
