@@ -1,1 +1,0 @@
-{"root":["./src/api.ts","./src/main.ts","./src/router.ts","./src/store.ts","./src/App.vue","./src/components/DeviceViewer.vue","./src/components/Scene3D.vue","./src/views/Approval.vue","./src/views/Base.vue","./src/views/Home.vue","./src/views/Login.vue","./src/views/MainLayout.vue","./src/views/Task.vue","./src/views/Warn.vue"],"version":"5.9.3"}
