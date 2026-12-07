@@ -37,12 +37,13 @@ export function revokeToken(token) { sessions.delete(token) }
 
 export const ROLE = { admin: 'admin', teacher: 'teacher', student: 'student' }
 
-/** 各角色可写的接口前缀 */
+/** 各角色可写的接口前缀（资源归属校验在路由层做：教师只能撤回自己提交的排课） */
 export function canWrite(role, method, path) {
   if (role === ROLE.admin) return true
   if (role === ROLE.teacher) {
-    // 教师只能提交/撤回自己的排课，不能审批
-    return path === '/api/schedule' && (method === 'POST' || method === 'DELETE')
+    // 教师：提交排课 + 撤回排课（/api/schedule/:id），不能审批、不能改基础数据
+    return (method === 'POST' && path === '/api/schedule') ||
+           (method === 'DELETE' && /^\/api\/schedule\/[^/]+$/.test(path))
   }
   return false // 学生只读（选课后置时再放开）
 }

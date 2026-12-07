@@ -1,0 +1,10 @@
+{
+  "name": "vocational-course",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node server/src/schedule.test.js && node server/src/auth.test.js",
+    "smoke": "node scripts/smoke.mjs",
+    "serve": "node serve.mjs 8088"
+  }
+}

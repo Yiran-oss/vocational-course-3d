@@ -11,7 +11,7 @@ const PERIODS = [1, 2, 3, 4, 5, 6]
 const route = useRoute()
 const view = ref<'class' | 'teacher' | 'room'>('class')
 const selected = ref('c1')
-const form = ref({ courseId: 'k1', teacherId: 't1', roomId: 'r1', day: 1, period: 1 })
+const form = ref({ courseId: 'k1', classId: 'c1', teacherId: 't1', roomId: 'r1', day: 1, period: 1 })
 const busy = ref(false)
 const issues = ref<string[]>([])
 
@@ -47,7 +47,7 @@ async function add() {
   try {
     await api.addSchedule({
       courseId: form.value.courseId,
-      classId: view.value === 'class' ? selected.value : (store.meta?.classes[0]?.id ?? 'c1'),
+      classId: view.value === 'class' ? selected.value : form.value.classId,
       teacherId: form.value.teacherId,
       roomId: form.value.roomId,
       slot: { week: 1, day: form.value.day, period: form.value.period },
@@ -122,6 +122,11 @@ onMounted(() => {
           <el-form-item label="课程">
             <el-select v-model="form.courseId" style="width: 160px">
               <el-option v-for="c in store.meta?.courses" :key="c.id" :label="c.name" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="form.classId" style="width: 190px" :disabled="view === 'class'">
+              <el-option v-for="c in store.meta?.classes" :key="c.id" :label="c.name" :value="c.id" />
             </el-select>
           </el-form-item>
           <el-form-item label="教师">

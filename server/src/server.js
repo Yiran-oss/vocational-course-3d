@@ -199,6 +199,13 @@ const server = http.createServer(async (req, res) => {
       const record = db.schedules.find((s) => s.id === id)
       if (!record) return json(res, 404, { error: '排课不存在' })
       if (record.status !== 'pending') return json(res, 409, { error: '该排课不在待审状态' })
+
+      // 通过前再校验一次：待审期间可能有其它排课被通过，导致此刻已冲突
+      if (action === 'approve') {
+        const issues = detectConflicts(record, db, record.id)
+        if (issues.length) return json(res, 409, { error: '排课已冲突，无法通过', issues })
+      }
+
       const body = await readBody(req)
       const session = readSession(req.headers['x-token'])
       record.status = action === 'approve' ? 'approved' : 'rejected'
@@ -209,12 +216,24 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { item: record })
     }
 
-    if (req.method === 'DELETE' && path.startsWith('/api/schedule/')) {
-      const id = path.split('/').pop()
+    const del = path.match(/^\/api\/schedule\/([^/]+)$/)
+    if (req.method === 'DELETE' && del) {
+      const id = del[1]
       const i = db.schedules.findIndex((s) => s.id === id)
       if (i < 0) return json(res, 404, { error: '排课不存在' })
-      const [removed] = db.schedules.splice(i, 1)
-      broadcast({ type: 'schedule:remove', data: removed, stats: stats() })
+
+      // 资源归属：教师只能撤回自己提交的排课
+      const session = readSession(req.headers['x-token'])
+      const record = db.schedules[i]
+      if (session?.role === 'teacher' && record.submittedBy !== session.username) {
+        return json(res, 403, { error: '只能撤回自己提交的排课' })
+      }
+      if (record.status === 'approved' && session?.role !== 'admin') {
+        return json(res, 409, { error: '已通过的排课需教务撤销' })
+      }
+
+      db.schedules.splice(i, 1)
+      broadcast({ type: 'schedule:remove', data: record, stats: stats() })
       return json(res, 200, { removed: true })
     }
 

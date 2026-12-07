@@ -19,7 +19,8 @@ export function detectConflicts(req, db, ignoreId) {
   if (!room) return [{ rule: 'data', message: '教室不存在' }]
 
   const key = slotKey(req.slot)
-  const others = db.schedules.filter((s) => s.id !== ignoreId)
+  // 已驳回的排课不占用资源（否则驳回后无法在原时段重排）
+  const others = db.schedules.filter((s) => s.id !== ignoreId && s.status !== 'rejected')
 
   // 1 教师冲突
   const teacherClash = others.find((s) => s.teacherId === req.teacherId && slotKey(s.slot) === key)

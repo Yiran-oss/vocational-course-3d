@@ -32,6 +32,12 @@ cases.push(['教室类型不符', typeClash.some((i) => i.rule === 'room-type'),
 const subjClash = detectConflicts({ courseId: 'k2', classId: 'c2', teacherId: 't1', roomId: 'r2', slot: { week: 1, day: 5, period: 1 } }, db)
 cases.push(['教师资质不符', subjClash.some((i) => i.rule === 'teacher-subject'), true])
 
+// 8. 已驳回的排课不占用资源（否则驳回后无法在原时段重排）
+const db2 = seed()
+db2.schedules[0].status = 'rejected' // s1: t1/c1/r1 周一第1节
+const afterReject = detectConflicts({ courseId: 'k1', classId: 'c1', teacherId: 't1', roomId: 'r1', slot: { week: 1, day: 1, period: 1 } }, db2)
+cases.push(['驳回后可重排', afterReject.length, 0])
+
 let pass = 0
 for (const [name, actual, expected] of cases) {
   try {

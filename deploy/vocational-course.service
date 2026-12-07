@@ -1,0 +1,24 @@
+# 私有化部署：systemd 托管后端
+# 用法：
+#   cp vocational-course.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now vocational-course
+#   systemctl status vocational-course
+[Unit]
+Description=vocational-course API (Node)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vocational-course
+ExecStart=/usr/bin/node server/src/server.js 9200
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# 用非 root 用户跑；目录属主需提前 chown
+User=www-data
+Group=www-data
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
