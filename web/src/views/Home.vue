@@ -1,13 +1,45 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { store, refreshMeta } from '../store'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { store, refreshMeta, can } from '../store'
 import Scene3D from '../components/Scene3D.vue'
 import DeviceViewer from '../components/DeviceViewer.vue'
+import { api, type TrainingTask, type TrainingScore } from '../api'
 import type { RoomView, DevicePart } from '../components/types'
 
 const tab = ref<'building' | 'device'>('building')
 const selected = ref<RoomView | null>(null)
 const part = ref<DevicePart | null>(null)
+const tasks = ref<TrainingTask[]>([])
+const scores = ref<Record<string, TrainingScore[]>>({})
+const scoreForm = ref({ studentId: '', score: 80, comment: '' })
+const scoring = ref(false)
+
+async function loadTasks(partId: string) {
+  const res = await api.tasks({ partId }).catch(() => ({ items: [] as TrainingTask[] }))
+  tasks.value = res.items
+  for (const t of tasks.value) {
+    api.scores(t.id).then((r) => { scores.value[t.id] = r.items }).catch(() => {})
+  }
+  const first = store.meta?.students?.[0]
+  if (first) scoreForm.value.studentId = first.username
+}
+
+async function submitScore(task: TrainingTask) {
+  scoring.value = true
+  try {
+    await api.score({ taskId: task.id, studentId: scoreForm.value.studentId, score: Number(scoreForm.value.score), comment: scoreForm.value.comment })
+    const r = await api.scores(task.id)
+    scores.value[task.id] = r.items
+    ElMessage.success('评分已提交')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '提交失败')
+  } finally {
+    scoring.value = false
+  }
+}
+
+watch(part, (p) => { tasks.value = []; if (p) loadTasks(p.id) })
 const connected = ref(false)
 let ws: WebSocket | null = null
 let retry = 0
@@ -117,11 +149,36 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
         <template v-else>
           <template v-if="part">
             <h3>{{ part.name }}</h3>
-            <p class="cap">部件参数</p>
+            <p class="cap">{{ part.spec }}</p>
             <el-divider />
-            <p class="spec">{{ part.spec }}</p>
+
+            <div v-if="!tasks.length" class="empty">该部件暂无实训任务</div>
+            <div v-for="t in tasks" :key="t.id" class="task">
+              <div class="task-head">
+                <b>{{ t.title }}</b>
+                <span class="cap">满分 {{ t.maxScore }}</span>
+              </div>
+              <ul class="criteria">
+                <li v-for="c in t.criteria" :key="c.name"><span>{{ c.name }}</span><em>{{ c.score }} 分</em></li>
+              </ul>
+
+              <div v-if="can('training:score')" class="score-form">
+                <el-select v-model="scoreForm.studentId" size="small" style="width: 110px">
+                  <el-option v-for="s in store.meta?.students" :key="s.username" :label="s.name" :value="s.username" />
+                </el-select>
+                <el-input-number v-model="scoreForm.score" :min="0" :max="t.maxScore" size="small" style="width: 110px" />
+                <el-button size="small" type="primary" :loading="scoring" @click="submitScore(t)">提交评分</el-button>
+              </div>
+
+              <div v-if="(scores[t.id] || []).length" class="recent">
+                <div class="cap">最近评分</div>
+                <div v-for="s in scores[t.id].slice(0, 3)" :key="s.id ?? s.at" class="score-line">
+                  <b>{{ s.score }}</b> 分 · {{ s.studentId }} · {{ s.gradedBy }}
+                </div>
+              </div>
+            </div>
           </template>
-          <div v-else class="empty">点击 3D 场景中的部件查看参数</div>
+          <div v-else class="empty">点击 3D 场景中的部件查看参数与实训任务</div>
         </template>
       </aside>
     </div>
@@ -150,4 +207,13 @@ onBeforeUnmount(() => { ws?.close(); ws = null })
 .lessons b { display: block; color: var(--text-1); font-weight: 600; }
 .lessons span { color: var(--el-color-primary); font-size: 11px; }
 .lessons em { display: block; font-style: normal; font-size: 11px; color: var(--text-3); }
+.task { border: 1px solid var(--border-soft); border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+.task-head { display: flex; justify-content: space-between; align-items: baseline; }
+.task-head b { font-size: 13px; }
+.criteria { list-style: none; margin: 8px 0; padding: 0; font-size: 12px; }
+.criteria li { display: flex; justify-content: space-between; padding: 3px 0; color: var(--text-2); }
+.criteria em { font-style: normal; color: var(--primary); }
+.score-form { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.recent { margin-top: 8px; }
+.score-line { font-size: 12px; color: var(--text-2); }
 </style>

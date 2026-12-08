@@ -12,6 +12,7 @@ export interface Meta {
   courses: { id: string; name: string; roomType: string }[]
   rooms: { id: string; name: string; capacity: number }[]
   schedules: Schedule[]
+  students?: { username: string; name: string }[]
   stats: { rooms: { roomId: string; name: string; used: number; rate: number }[]; totals: { schedules: number } }
 }
 
@@ -30,6 +31,18 @@ export interface AuditItem {
   detail?: string
   ip?: string
   at: string
+}
+
+export interface TrainingCriterion { name: string; score: number }
+
+export interface TrainingTask {
+  id: string; roomId: string; partId: string; title: string
+  criteria: TrainingCriterion[]; maxScore: number
+}
+
+export interface TrainingScore {
+  id?: number; taskId: string; studentId: string; score: number
+  comment?: string; gradedBy: string; at?: string
 }
 
 export interface Warning {
@@ -73,6 +86,13 @@ export const api = {
   meta: () => request<Meta>('/meta'),
   permissions: () => request<Permissions>('/me/permissions'),
   audit: (limit = 100) => request<{ items: AuditItem[] }>(`/audit?limit=${limit}`),
+  tasks: (q: { roomId?: string; partId?: string }) => {
+    const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as string[][]).toString()
+    return request<{ items: TrainingTask[] }>(`/training/tasks?${qs}`)
+  },
+  scores: (taskId: string) => request<{ items: TrainingScore[] }>(`/training/scores?taskId=${taskId}`),
+  score: (payload: { taskId: string; studentId: string; score: number; comment?: string }) =>
+    request<{ item: TrainingScore }>('/training/score', { method: 'POST', body: JSON.stringify(payload) }),
   warnings: () => request<{ items: Warning[]; summary: Record<string, number> }>('/warnings'),
   addSchedule: (payload: { courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot }) =>
     request<{ item: Schedule }>('/schedule', { method: 'POST', body: JSON.stringify(payload) }),

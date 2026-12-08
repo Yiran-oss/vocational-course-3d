@@ -7,13 +7,13 @@ export const ROLE_PERMS = {
     menus: ['/home', '/base', '/task', '/warn', '/approval', '/docs', '/audit'],
     buttons: [
       'schedule:add', 'schedule:delete', 'schedule:approve', 'schedule:reject',
-      'base:write', 'audit:read',
+      'base:write', 'audit:read', 'training:score',
     ],
     scope: 'all',
   },
   teacher: {
     menus: ['/home', '/base', '/task', '/warn', '/docs'],
-    buttons: ['schedule:add', 'schedule:delete'],
+    buttons: ['schedule:add', 'schedule:delete', 'training:score'],
     scope: 'own',
   },
   student: {

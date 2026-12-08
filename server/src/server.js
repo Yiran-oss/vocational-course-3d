@@ -4,12 +4,14 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
-import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx } from './db.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, loadTasks, listScores, scoreTaskTx, upsertTasks, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx } from './db.js'
 import { permsOf, can, visibleSchedules } from './permissions.js'
+import { TRAINING_TASKS } from './training-seed.js'
 
 const PORT = Number(process.argv[2] || 9200)
 const db = seed()
 let seq = 100
+let tasks = TRAINING_TASKS.map((t) => ({ ...t }))
 
 // 启用 MySQL 时：建表 + 用库里的 users/schedules 覆盖内存种子
 if (useDb) {
@@ -21,6 +23,8 @@ if (useDb) {
   if (base.classes.length) db.classes = base.classes
   if (base.courses.length) db.courses = base.courses
   if (base.rooms.length) db.rooms = base.rooms
+  const dbTasks = await loadTasks()
+  if (dbTasks.length) tasks = dbTasks
   const maxId = db.schedules.reduce((m, s) => Math.max(m, Number(String(s.id).replace(/\D/g, '')) || 0), 100)
   seq = maxId
   console.log(`[db] loaded ${db.users.length} users, ${db.schedules.length} schedules from MySQL`)
@@ -193,6 +197,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         teachers: db.teachers, classes: db.classes, courses: db.courses,
         rooms: db.rooms, schedules: visibleSchedules(db.schedules, me), stats: stats(),
+        students: db.users.filter((u) => u.role === 'student').map((u) => ({ username: u.username, name: u.name })),
         scope: me ? permsOf(me.role).scope : 'all',
       })
     }
@@ -310,6 +315,40 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && path === '/api/stats') return json(res, 200, stats())
+
+    if (req.method === 'GET' && path === '/api/training/tasks') {
+      const { roomId, partId } = Object.fromEntries(url.searchParams)
+      let rows = tasks
+      if (roomId) rows = rows.filter((t) => t.roomId === roomId)
+      if (partId) rows = rows.filter((t) => t.partId === partId)
+      return json(res, 200, { items: rows })
+    }
+
+    if (req.method === 'GET' && path === '/api/training/scores') {
+      const taskId = url.searchParams.get('taskId')
+      if (!taskId) return json(res, 400, { error: '缺少 taskId' })
+      if (!tasks.some((t) => t.id === taskId)) return json(res, 404, { error: '任务不存在' })
+      return json(res, 200, { items: useDb ? await listScores(taskId) : [] })
+    }
+
+    if (req.method === 'POST' && path === '/api/training/score') {
+      const me = currentUser(req)
+      if (!me || !can(me.role, 'training:score')) return json(res, 403, { error: '无评分权限' })
+      const body = await readBody(req)
+      const task = tasks.find((t) => t.id === body.taskId)
+      if (!task) return json(res, 404, { error: '任务不存在' })
+      const score = Number(body.score)
+      if (!Number.isFinite(score) || score < 0 || score > task.maxScore) {
+        return json(res, 400, { error: `分数需在 0~${task.maxScore} 之间` })
+      }
+      if (!body.studentId) return json(res, 400, { error: '缺少学生' })
+      const rec = {
+        taskId: task.id, studentId: body.studentId, score,
+        comment: body.comment ?? '', gradedBy: me.username,
+      }
+      await scoreTaskTx(rec, { actor: me.username, role: me.role, action: 'training:score', target: task.id, detail: `${body.studentId} ${score}`, ip: clientIp(req) })
+      return json(res, 201, { item: { ...rec, at: new Date().toISOString() } })
+    }
 
     if (req.method === 'GET' && path === '/api/warnings') {
       const list = warnings()

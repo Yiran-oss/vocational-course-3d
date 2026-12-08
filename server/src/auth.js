@@ -43,7 +43,8 @@ export function canWrite(role, method, path) {
   if (role === ROLE.teacher) {
     // 教师：提交排课 + 撤回排课（/api/schedule/:id），不能审批、不能改基础数据
     return (method === 'POST' && path === '/api/schedule') ||
-           (method === 'DELETE' && /^\/api\/schedule\/[^/]+$/.test(path))
+           (method === 'DELETE' && /^\/api\/schedule\/[^/]+$/.test(path)) ||
+           (method === 'POST' && path === '/api/training/score')
   }
   return false // 学生只读（选课后置时再放开）
 }

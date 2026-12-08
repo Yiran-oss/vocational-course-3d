@@ -28,6 +28,16 @@
 - **驳回可重排**：已驳回的排课不再占用资源（回归用例覆盖）
 - **测试**：排课规则 8/8、鉴权 10/10、端到端冒烟 10/10
 
+## 核心能力（最近 4 个迭代）
+
+| 能力 | 说明 |
+|---|---|
+| **RBAC** | 角色→菜单/按钮/数据范围集中定义（`server/src/permissions.js`）；admin=全部、teacher=自己的排课、student=本班；`/api/me/permissions` 前后端共用 |
+| **审计日志** | 登录 / 新增排课 / 审批 / 删除 / 评分均留痕，`audit_log` 表 + `/api/audit`（仅 admin） |
+| **组件注册表** | `web/src/components/registry.ts` 声明 props/events/usage；`/v/docs` 页面可查、可在线预览、一键复制用法 |
+| **岗评闭环** | 3D 设备部件 → 实训任务 → 评分项 → 打分入库（`training_tasks` / `training_scores`），评分与审计同一事务 |
+| **事务** | 排课新增/审批/删除、评分写入均为「业务行 + 审计行」同一事务 |
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -70,7 +80,7 @@ serve.mjs           单端口网关
 
 ## 数据层（MySQL）
 
-`users` 与 `schedules` 已落库（L1），其余基础数据仍在 seed 中。连接强制 TLS：
+10 张表全部落库：`users / schedules / teachers / classes / courses / rooms / enrollments / training_tasks / training_scores / audit_log`。连接强制 TLS：
 
 ```bash
 DB_HOST=... DB_PORT=3306 DB_USER=vc_app DB_PASS=... DB_NAME=vc_demo \
@@ -119,7 +129,7 @@ bash deploy/deploy.sh user@host /opt/vocational-course
 
 ## 已知限制（诚实清单）
 
-- 仅 users/schedules 落库，其余基础数据仍在内存；无 Redis
+- 无 Redis；无自动化 e2e（有手工冒烟脚本）；组件文档未做在线编辑
 - 基础数据页为只读，未实现增删改查
 - 无 CI 流水线；部署脚本未在真实机房验证
 - 无性能实测数据（首屏 / fps / API p95）

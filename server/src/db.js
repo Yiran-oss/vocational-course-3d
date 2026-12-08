@@ -76,6 +76,23 @@ export async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   `)
   await p.query(`
+    CREATE TABLE IF NOT EXISTS training_tasks (
+      id VARCHAR(32) NOT NULL PRIMARY KEY, room_id VARCHAR(32) NOT NULL,
+      part_id VARCHAR(32) NOT NULL, title VARCHAR(128) NOT NULL,
+      criteria JSON NOT NULL, max_score INT NOT NULL DEFAULT 100,
+      created_at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS training_scores (
+      id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      task_id VARCHAR(32) NOT NULL, student_id VARCHAR(64) NOT NULL,
+      score DECIMAL(5,1) NOT NULL, comment VARCHAR(255) NULL,
+      graded_by VARCHAR(64) NOT NULL, created_at DATETIME NOT NULL,
+      KEY idx_task (task_id), KEY idx_student (student_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
     CREATE TABLE IF NOT EXISTS audit_log (
       id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
       actor      VARCHAR(64)  NOT NULL,
@@ -315,6 +332,57 @@ export async function deleteScheduleTx(id, audit) {
   if (!useDb) { await insertAudit(audit); return }
   await withTx(async (c) => {
     await c.query('DELETE FROM schedules WHERE id=?', [id])
+    await c.query(auditSql, auditArgs(audit))
+  })
+}
+
+/* ---------- 岗评（P1-1） ---------- */
+const parseJson = (v) => {
+  if (!v) return []
+  if (typeof v === 'object') return v
+  try { return JSON.parse(v) } catch { return [] }
+}
+
+export async function loadTasks() {
+  const p = await getPool()
+  const [rows] = await p.query('SELECT * FROM training_tasks ORDER BY id')
+  return rows.map((r) => ({
+    id: r.id, roomId: r.room_id, partId: r.part_id, title: r.title,
+    criteria: parseJson(r.criteria), maxScore: r.max_score, createdAt: r.created_at,
+  }))
+}
+
+export async function upsertTasks(items) {
+  const p = await getPool()
+  for (const t of items) {
+    await p.query(
+      `INSERT INTO training_tasks (id,room_id,part_id,title,criteria,max_score,created_at) VALUES (?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE room_id=VALUES(room_id), part_id=VALUES(part_id), title=VALUES(title),
+         criteria=VALUES(criteria), max_score=VALUES(max_score)`,
+      [t.id, t.roomId, t.partId, t.title, JSON.stringify(t.criteria), t.maxScore ?? 100, dt(t.createdAt ?? new Date())],
+    )
+  }
+}
+
+export async function listScores(taskId, limit = 20) {
+  const p = await getPool()
+  const [rows] = await p.query(
+    'SELECT * FROM training_scores WHERE task_id=? ORDER BY id DESC LIMIT ?', [taskId, limit],
+  )
+  return rows.map((r) => ({
+    id: r.id, taskId: r.task_id, studentId: r.student_id, score: Number(r.score),
+    comment: r.comment ?? '', gradedBy: r.graded_by, at: r.created_at,
+  }))
+}
+
+/** 评分 + 审计同一事务 */
+export async function scoreTaskTx(score, audit) {
+  if (!useDb) { await insertAudit(audit); return }
+  await withTx(async (c) => {
+    await c.query(
+      `INSERT INTO training_scores (task_id,student_id,score,comment,graded_by,created_at) VALUES (?,?,?,?,?,?)`,
+      [score.taskId, score.studentId, Number(score.score), score.comment ?? '', score.gradedBy, dt(new Date())],
+    )
     await c.query(auditSql, auditArgs(audit))
   })
 }
