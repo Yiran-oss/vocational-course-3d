@@ -4,10 +4,21 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, insertSchedule, updateSchedule, deleteSchedule } from './db.js'
 
 const PORT = Number(process.argv[2] || 9200)
 const db = seed()
 let seq = 100
+
+// 启用 MySQL 时：建表 + 用库里的 users/schedules 覆盖内存种子
+if (useDb) {
+  await ensureSchema()
+  db.users = await loadUsers()
+  db.schedules = await loadSchedules()
+  const maxId = db.schedules.reduce((m, s) => Math.max(m, Number(String(s.id).replace(/\D/g, '')) || 0), 100)
+  seq = maxId
+  console.log(`[db] loaded ${db.users.length} users, ${db.schedules.length} schedules from MySQL`)
+}
 
 // ---------- 工具 ----------
 const json = (res, code, body) => {
@@ -188,6 +199,7 @@ const server = http.createServer(async (req, res) => {
         comment: '',
       }
       db.schedules.push(record)
+      if (useDb) await insertSchedule(record)
       broadcast({ type: 'schedule:add', data: record, stats: stats() })
       return json(res, 201, { item: record })
     }
@@ -212,6 +224,7 @@ const server = http.createServer(async (req, res) => {
       record.reviewedBy = session?.username
       record.reviewedAt = new Date().toISOString()
       record.comment = body?.comment ?? ''
+      if (useDb) await updateSchedule(record.id, record)
       broadcast({ type: `schedule:${record.status}`, data: record, stats: stats() })
       return json(res, 200, { item: record })
     }
@@ -233,6 +246,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       db.schedules.splice(i, 1)
+      if (useDb) await deleteSchedule(record.id)
       broadcast({ type: 'schedule:remove', data: record, stats: stats() })
       return json(res, 200, { removed: true })
     }
