@@ -7,7 +7,7 @@ import { store, refreshMeta } from '../store'
 const busy = ref('')
 const pending = computed(() => (store.meta?.schedules ?? []).filter((s) => s.status === 'pending'))
 const history = computed(() => (store.meta?.schedules ?? []).filter((s) => s.status !== 'pending'))
-const isAdmin = computed(() => store.user?.role === 'admin')
+const canApprove = computed(() => store.perms?.buttons.includes('schedule:approve') ?? false)
 
 function nameOf(kind: 'courses' | 'classes' | 'teachers', id: string) {
   const m = store.meta
@@ -48,7 +48,7 @@ async function act(s: Schedule, kind: 'approve' | 'reject') {
       <el-tag v-if="pending.length" type="warning" effect="light">{{ pending.length }} 条待审</el-tag>
     </div>
 
-    <el-alert v-if="!isAdmin" type="info" :closable="false" show-icon class="readonly"
+    <el-alert v-if="!canApprove" type="info" :closable="false" show-icon class="readonly"
       title="当前角色只读，审批操作仅教务管理员可执行。" />
 
     <div class="card">
@@ -62,8 +62,8 @@ async function act(s: Schedule, kind: 'approve' | 'reject') {
           <el-table-column label="提交人" prop="submittedBy" width="110" />
           <el-table-column label="操作" width="180" align="right">
             <template #default="{ row }">
-              <el-button size="small" type="primary" :disabled="!isAdmin || busy === row.id" @click="act(row, 'approve')">通过</el-button>
-              <el-button size="small" plain :disabled="!isAdmin || busy === row.id" @click="act(row, 'reject')">驳回</el-button>
+              <el-button size="small" type="primary" :disabled="!canApprove || busy === row.id" @click="act(row, 'approve')">通过</el-button>
+              <el-button size="small" plain :disabled="!canApprove || busy === row.id" @click="act(row, 'reject')">驳回</el-button>
             </template>
           </el-table-column>
         </el-table>

@@ -4,7 +4,8 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
-import { useDb, ensureSchema, loadUsers, loadSchedules, insertSchedule, updateSchedule, deleteSchedule } from './db.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, insertSchedule, updateSchedule, deleteSchedule, insertAudit, listAudit } from './db.js'
+import { permsOf, can, visibleSchedules } from './permissions.js'
 
 const PORT = Number(process.argv[2] || 9200)
 const db = seed()
@@ -29,6 +30,15 @@ const json = (res, code, body) => {
   })
   res.end(JSON.stringify(body))
 }
+function currentUser(req) {
+  const s = readSession(req.headers['x-token'])
+  if (!s) return null
+  const u = db.users.find((x) => x.username === s.username)
+  return u ? { ...u, role: u.role || s.role } : { username: s.username, role: s.role }
+}
+
+const clientIp = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim()
+
 const readBody = (req) => new Promise((resolve) => {
   let buf = ''
   req.on('data', (c) => (buf += c))
@@ -137,6 +147,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 401, { error: '账号或密码错误' })
       }
       const token = issueToken(user)
+      insertAudit({ actor: user.username, role: user.role, action: 'login', ip: clientIp(req) }).catch(() => {})
       return json(res, 200, {
         token,
         user: { username: user.username, role: user.role, name: user.name },
@@ -154,6 +165,13 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { user: s })
     }
 
+    if (req.method === 'GET' && path === '/api/me/permissions') {
+      const s = readSession(req.headers['x-token'])
+      if (!s) return json(res, 401, { error: '请先登录' })
+      const p = permsOf(s.role)
+      return json(res, 200, { role: s.role, menus: p.menus, buttons: p.buttons, scope: p.scope })
+    }
+
     // 除登录外，所有 /api 写操作都要求登录
     const method = req.method
     const needAuth = (method === 'POST' || method === 'DELETE' || method === 'PUT') && path !== '/api/auth/login'
@@ -166,15 +184,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && path === '/api/meta') {
+      const me = currentUser(req)
       return json(res, 200, {
         teachers: db.teachers, classes: db.classes, courses: db.courses,
-        rooms: db.rooms, schedules: db.schedules, stats: stats(),
+        rooms: db.rooms, schedules: visibleSchedules(db.schedules, me), stats: stats(),
+        scope: me ? permsOf(me.role).scope : 'all',
       })
     }
 
     if (req.method === 'GET' && path === '/api/schedule') {
       const { classId, teacherId, roomId } = Object.fromEntries(url.searchParams)
-      let rows = db.schedules
+      let rows = visibleSchedules(db.schedules, currentUser(req))
       if (classId) rows = rows.filter((s) => s.classId === classId)
       if (teacherId) rows = rows.filter((s) => s.teacherId === teacherId)
       if (roomId) rows = rows.filter((s) => s.roomId === roomId)
@@ -200,6 +220,7 @@ const server = http.createServer(async (req, res) => {
       }
       db.schedules.push(record)
       if (useDb) await insertSchedule(record)
+      await insertAudit({ actor: record.submittedBy, role: session?.role ?? 'unknown', action: 'schedule:add', target: record.id, detail: `${record.courseId} ${record.roomId}`, ip: clientIp(req) })
       broadcast({ type: 'schedule:add', data: record, stats: stats() })
       return json(res, 201, { item: record })
     }
@@ -225,6 +246,7 @@ const server = http.createServer(async (req, res) => {
       record.reviewedAt = new Date().toISOString()
       record.comment = body?.comment ?? ''
       if (useDb) await updateSchedule(record.id, record)
+      await insertAudit({ actor: record.reviewedBy ?? 'unknown', role: session?.role ?? 'unknown', action: `schedule:${record.status}`, target: record.id, detail: record.comment ?? '', ip: clientIp(req) })
       broadcast({ type: `schedule:${record.status}`, data: record, stats: stats() })
       return json(res, 200, { item: record })
     }
@@ -247,6 +269,7 @@ const server = http.createServer(async (req, res) => {
 
       db.schedules.splice(i, 1)
       if (useDb) await deleteSchedule(record.id)
+      await insertAudit({ actor: session?.username ?? 'unknown', role: session?.role ?? 'unknown', action: 'schedule:delete', target: record.id, detail: record.status, ip: clientIp(req) })
       broadcast({ type: 'schedule:remove', data: record, stats: stats() })
       return json(res, 200, { removed: true })
     }
@@ -275,6 +298,13 @@ const server = http.createServer(async (req, res) => {
       const count = db.enrollments.filter((e) => e.scheduleId === scheduleId).length
       broadcast({ type: 'enroll', data: { scheduleId, studentId, count, capacity: course.capacity } })
       return json(res, 201, { count, capacity: course.capacity })
+    }
+
+    if (req.method === 'GET' && path === '/api/audit') {
+      const me = currentUser(req)
+      if (!me || !can(me.role, 'audit:read')) return json(res, 403, { error: '无审计查询权限' })
+      const limit = Math.min(Number(url.searchParams.get('limit') || 100), 300)
+      return json(res, 200, { items: await listAudit(limit) })
     }
 
     if (req.method === 'GET' && path === '/api/stats') return json(res, 200, stats())

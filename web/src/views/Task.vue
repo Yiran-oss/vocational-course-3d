@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api, type Schedule } from '../api'
-import { store, refreshMeta } from '../store'
+import { store, refreshMeta, can } from '../store'
 
 const DAYS = ['周一', '周二', '周三', '周四', '周五']
 const PERIODS = [1, 2, 3, 4, 5, 6]
@@ -150,7 +150,7 @@ onMounted(() => {
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :loading="busy" @click="add">提交排课</el-button>
+            <el-button v-if="can('schedule:add')" type="primary" :loading="busy" @click="add">提交排课</el-button>
           </el-form-item>
         </el-form>
 

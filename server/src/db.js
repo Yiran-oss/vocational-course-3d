@@ -44,6 +44,20 @@ export async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   `)
   await p.query(`
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      actor      VARCHAR(64)  NOT NULL,
+      role       VARCHAR(16)  NOT NULL,
+      action     VARCHAR(32)  NOT NULL,
+      target     VARCHAR(64)  NULL,
+      detail     VARCHAR(255) NULL,
+      ip         VARCHAR(64)  NULL,
+      created_at DATETIME     NOT NULL,
+      KEY idx_created (created_at),
+      KEY idx_actor (actor)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
     CREATE TABLE IF NOT EXISTS schedules (
       id            VARCHAR(32)  NOT NULL PRIMARY KEY,
       course_id     VARCHAR(32)  NOT NULL,
@@ -145,4 +159,30 @@ export async function upsertSchedule(s) {
     [s.id, s.courseId, s.classId, s.teacherId, s.roomId, s.slot.week, s.slot.day, s.slot.period,
      s.status, s.submittedBy ?? null, dt(s.submittedAt), s.reviewedBy ?? null, dt(s.reviewedAt), s.comment ?? ''],
   )
+}
+
+/* ---------- 审计日志 ---------- */
+const memAudit = []
+
+export async function insertAudit({ actor, role, action, target = '', detail = '', ip = '' }) {
+  const at = new Date()
+  if (!useDb) {
+    memAudit.unshift({ actor, role, action, target, detail, ip, at: at.toISOString() })
+    return
+  }
+  const p = await getPool()
+  await p.query(
+    'INSERT INTO audit_log (actor,role,action,target,detail,ip,created_at) VALUES (?,?,?,?,?,?,?)',
+    [actor, role, action, target, detail, ip, dt(at)],
+  )
+}
+
+export async function listAudit(limit = 100) {
+  if (!useDb) return memAudit.slice(0, limit)
+  const p = await getPool()
+  const [rows] = await p.query('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?', [limit])
+  return rows.map((r) => ({
+    actor: r.actor, role: r.role, action: r.action,
+    target: r.target, detail: r.detail, ip: r.ip, at: r.created_at,
+  }))
 }

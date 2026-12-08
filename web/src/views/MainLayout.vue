@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton, Box,
+  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton, Box, Tickets,
 } from '@element-plus/icons-vue'
 import { store, logout } from '../store'
 
@@ -17,8 +17,13 @@ const menus = [
   { to: '/warn', label: '预警中心', icon: Warning },
   { to: '/approval', label: '排课审批', icon: DocumentChecked },
   { to: '/docs', label: '组件文档', icon: Box },
+  { to: '/audit', label: '审计日志', icon: Tickets },
 ]
 
+const visibleMenus = computed(() => {
+  const allowed = store.perms?.menus
+  return allowed ? menus.filter((m) => allowed.includes(m.to)) : menus
+})
 const current = computed(() => menus.find((m) => m.to === route.path)?.label ?? '')
 const roleText = computed(() => ({
   admin: '教务管理员', teacher: '教师', student: '学生',
@@ -42,7 +47,7 @@ async function doLogout() {
       <el-menu :default-active="route.path" router class="menu"
         background-color="#191a20" text-color="#bdbdc0"
         active-text-color="#ffffff" active-background-color="#000000">
-        <el-menu-item v-for="m in menus" :key="m.to" :index="m.to">
+        <el-menu-item v-for="m in visibleMenus" :key="m.to" :index="m.to">
           <el-icon><component :is="m.icon" /></el-icon>
           <span>{{ m.label }}</span>
         </el-menu-item>
