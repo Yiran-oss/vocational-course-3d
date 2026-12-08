@@ -37,6 +37,7 @@
 | **组件注册表** | `web/src/components/registry.ts` 声明 props/events/usage；`/v/docs` 页面可查、可在线预览、一键复制用法 |
 | **岗评闭环** | 3D 设备部件 → 实训任务 → 评分项 → 打分入库（`training_tasks` / `training_scores`），评分与审计同一事务 |
 | **事务** | 排课新增/审批/删除、评分写入均为「业务行 + 审计行」同一事务 |
+| **页面工厂（低代码切片）** | `/v/builder`：左侧组件库 → 画布 → 属性面板 → 保存发布；schema 存 `app_pages` 表，`/v/app/:id` 用同一份组件契约渲染，**业务人员不写代码即可拼出页面** |
 
 ## 技术栈
 
@@ -80,7 +81,7 @@ serve.mjs           单端口网关
 
 ## 数据层（MySQL）
 
-10 张表全部落库：`users / schedules / teachers / classes / courses / rooms / enrollments / training_tasks / training_scores / audit_log`。连接强制 TLS：
+11 张表全部落库：`users / schedules / teachers / classes / courses / rooms / enrollments / training_tasks / training_scores / audit_log / app_pages`。连接强制 TLS：
 
 ```bash
 DB_HOST=... DB_PORT=3306 DB_USER=vc_app DB_PASS=... DB_NAME=vc_demo \

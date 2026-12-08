@@ -45,6 +45,9 @@ export interface TrainingScore {
   comment?: string; gradedBy: string; at?: string
 }
 
+export interface PageComponent { id: string; type: string; props: Record<string, unknown> }
+export interface PageSchema { components: PageComponent[] }
+
 export interface Warning {
   level: 'P1' | 'P2' | 'P3'
   rule: string
@@ -93,6 +96,13 @@ export const api = {
   scores: (taskId: string) => request<{ items: TrainingScore[] }>(`/training/scores?taskId=${taskId}`),
   score: (payload: { taskId: string; studentId: string; score: number; comment?: string }) =>
     request<{ item: TrainingScore }>('/training/score', { method: 'POST', body: JSON.stringify(payload) }),
+
+  pages: () => request<{ items: { id: string; name: string; updatedAt: string }[] }>('/pages'),
+  page: (id: string) => request<{ item: { id: string; name: string; schema: PageSchema } }>(`/pages/${id}`),
+  createPage: (name: string, schema: PageSchema) =>
+    request<{ item: { id: string } }>('/pages', { method: 'POST', body: JSON.stringify({ name, schema }) }),
+  savePage: (id: string, schema: PageSchema) =>
+    request<{ ok: boolean }>(`/pages/${id}`, { method: 'PUT', body: JSON.stringify({ schema }) }),
   warnings: () => request<{ items: Warning[]; summary: Record<string, number> }>('/warnings'),
   addSchedule: (payload: { courseId: string; classId: string; teacherId: string; roomId: string; slot: Slot }) =>
     request<{ item: Schedule }>('/schedule', { method: 'POST', body: JSON.stringify(payload) }),

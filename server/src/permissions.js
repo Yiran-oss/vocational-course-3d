@@ -4,16 +4,16 @@
  */
 export const ROLE_PERMS = {
   admin: {
-    menus: ['/home', '/base', '/task', '/warn', '/approval', '/docs', '/audit'],
+    menus: ['/home', '/base', '/task', '/warn', '/approval', '/docs', '/builder', '/audit'],
     buttons: [
       'schedule:add', 'schedule:delete', 'schedule:approve', 'schedule:reject',
-      'base:write', 'audit:read', 'training:score',
+      'base:write', 'audit:read', 'training:score', 'page:write',
     ],
     scope: 'all',
   },
   teacher: {
-    menus: ['/home', '/base', '/task', '/warn', '/docs'],
-    buttons: ['schedule:add', 'schedule:delete', 'training:score'],
+    menus: ['/home', '/base', '/task', '/warn', '/docs', '/builder'],
+    buttons: ['schedule:add', 'schedule:delete', 'training:score', 'page:write'],
     scope: 'own',
   },
   student: {

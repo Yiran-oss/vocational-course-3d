@@ -4,7 +4,7 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
-import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, loadTasks, listScores, scoreTaskTx, upsertTasks, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx } from './db.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, loadTasks, listScores, scoreTaskTx, upsertTasks, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx, createPage, updatePageSchema, getPage, listPages } from './db.js'
 import { permsOf, can, visibleSchedules } from './permissions.js'
 import { TRAINING_TASKS } from './training-seed.js'
 
@@ -348,6 +348,45 @@ const server = http.createServer(async (req, res) => {
       }
       await scoreTaskTx(rec, { actor: me.username, role: me.role, action: 'training:score', target: task.id, detail: `${body.studentId} ${score}`, ip: clientIp(req) })
       return json(res, 201, { item: { ...rec, at: new Date().toISOString() } })
+    }
+
+    // ---------- 低代码页面（组件工厂） ----------
+    if (req.method === 'GET' && path === '/api/pages') {
+      const me = currentUser(req)
+      if (!me) return json(res, 401, { error: '请先登录' })
+      if (!useDb) return json(res, 200, { items: [] })
+      return json(res, 200, { items: await listPages() })
+    }
+
+    const pageGet = path.match(/^\/api\/pages\/([^/]+)$/)
+    if (req.method === 'GET' && pageGet) {
+      const me = currentUser(req)
+      if (!me) return json(res, 401, { error: '请先登录' })
+      if (!useDb) return json(res, 404, { error: '页面不存在' })
+      const page = await getPage(pageGet[1])
+      if (!page) return json(res, 404, { error: '页面不存在' })
+      return json(res, 200, { item: page })
+    }
+
+    if (req.method === 'POST' && path === '/api/pages') {
+      const me = currentUser(req)
+      if (!me || !can(me.role, 'page:write')) return json(res, 403, { error: '无页面创建权限' })
+      const body = await readBody(req)
+      if (!body.name || !body.schema) return json(res, 400, { error: '缺少 name/schema' })
+      const id = 'p' + Date.now().toString(36)
+      await createPage({ id, name: String(body.name).slice(0, 64), schema: body.schema, createdBy: me.username })
+      await insertAudit({ actor: me.username, role: me.role, action: 'page:create', target: id, detail: String(body.name), ip: clientIp(req) })
+      return json(res, 201, { item: { id, name: body.name, schema: body.schema } })
+    }
+
+    if (req.method === 'PUT' && pageGet) {
+      const me = currentUser(req)
+      if (!me || !can(me.role, 'page:write')) return json(res, 403, { error: '无页面编辑权限' })
+      const body = await readBody(req)
+      if (!body.schema) return json(res, 400, { error: '缺少 schema' })
+      await updatePageSchema(pageGet[1], body.schema)
+      await insertAudit({ actor: me.username, role: me.role, action: 'page:update', target: pageGet[1], detail: '', ip: clientIp(req) })
+      return json(res, 200, { ok: true })
     }
 
     if (req.method === 'GET' && path === '/api/warnings') {

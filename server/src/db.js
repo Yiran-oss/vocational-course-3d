@@ -93,6 +93,16 @@ export async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   `)
   await p.query(`
+    CREATE TABLE IF NOT EXISTS app_pages (
+      id VARCHAR(32) NOT NULL PRIMARY KEY,
+      name VARCHAR(64) NOT NULL,
+      page_schema JSON NOT NULL,
+      created_by VARCHAR(64) NULL,
+      created_at DATETIME NOT NULL,
+      updated_at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
     CREATE TABLE IF NOT EXISTS audit_log (
       id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
       actor      VARCHAR(64)  NOT NULL,
@@ -385,4 +395,38 @@ export async function scoreTaskTx(score, audit) {
     )
     await c.query(auditSql, auditArgs(audit))
   })
+}
+
+/* ---------- 低代码页面（组件工厂） ---------- */
+export async function createPage({ id, name, schema, createdBy }) {
+  const p = await getPool()
+  await p.query(
+    'INSERT INTO app_pages (id,name,page_schema,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?)',
+    [id, name, JSON.stringify(schema), createdBy ?? null, dt(new Date()), dt(new Date())],
+  )
+}
+
+export async function updatePageSchema(id, schema) {
+  const p = await getPool()
+  await p.query('UPDATE app_pages SET page_schema=?, updated_at=? WHERE id=?', [JSON.stringify(schema), dt(new Date()), id])
+}
+
+export async function getPage(id) {
+  const p = await getPool()
+  const [rows] = await p.query('SELECT * FROM app_pages WHERE id=?', [id])
+  const r = rows[0]
+  if (!r) return null
+  return { id: r.id, name: r.name, schema: parseJson2(r.page_schema), createdBy: r.created_by, updatedAt: r.updated_at }
+}
+
+export async function listPages() {
+  const p = await getPool()
+  const [rows] = await p.query('SELECT id,name,created_by,updated_at FROM app_pages ORDER BY updated_at DESC LIMIT 50')
+  return rows.map((r) => ({ id: r.id, name: r.name, createdBy: r.created_by, updatedAt: r.updated_at }))
+}
+
+const parseJson2 = (v) => {
+  if (!v) return { components: [] }
+  if (typeof v === 'object') return v
+  try { return JSON.parse(v) } catch { return { components: [] } }
 }
