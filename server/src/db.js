@@ -44,6 +44,38 @@ export async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   `)
   await p.query(`
+    CREATE TABLE IF NOT EXISTS teachers (
+      id VARCHAR(32) NOT NULL PRIMARY KEY, name VARCHAR(64) NOT NULL,
+      subjects VARCHAR(255) NOT NULL, max_hours INT NOT NULL DEFAULT 16
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS classes (
+      id VARCHAR(32) NOT NULL PRIMARY KEY, name VARCHAR(64) NOT NULL,
+      size INT NOT NULL, major VARCHAR(64) NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS courses (
+      id VARCHAR(32) NOT NULL PRIMARY KEY, name VARCHAR(64) NOT NULL,
+      subject VARCHAR(64) NOT NULL, room_type VARCHAR(32) NOT NULL,
+      hours INT NOT NULL DEFAULT 2, credit INT NOT NULL DEFAULT 1,
+      capacity INT NOT NULL DEFAULT 40
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS rooms (
+      id VARCHAR(32) NOT NULL PRIMARY KEY, name VARCHAR(64) NOT NULL,
+      capacity INT NOT NULL, types VARCHAR(255) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS enrollments (
+      student_id VARCHAR(32) NOT NULL, schedule_id VARCHAR(32) NOT NULL,
+      at DATETIME NOT NULL, PRIMARY KEY (student_id, schedule_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
     CREATE TABLE IF NOT EXISTS audit_log (
       id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
       actor      VARCHAR(64)  NOT NULL,
@@ -185,4 +217,104 @@ export async function listAudit(limit = 100) {
     actor: r.actor, role: r.role, action: r.action,
     target: r.target, detail: r.detail, ip: r.ip, at: r.created_at,
   }))
+}
+
+/* ---------- 基础数据（L2） ---------- */
+const parseList = (v) => {
+  if (!v) return []
+  try { const a = JSON.parse(v); return Array.isArray(a) ? a : [String(a)] } catch { return String(v).split(',').map((x) => x.trim()).filter(Boolean) }
+}
+const listToDb = (a) => JSON.stringify(a ?? [])
+
+export async function loadBase() {
+  const p = await getPool()
+  const [ts] = await p.query('SELECT * FROM teachers')
+  const [cs] = await p.query('SELECT * FROM classes')
+  const [ks] = await p.query('SELECT * FROM courses')
+  const [rs] = await p.query('SELECT * FROM rooms')
+  return {
+    teachers: ts.map((r) => ({ id: r.id, name: r.name, subjects: parseList(r.subjects), maxHours: r.max_hours })),
+    classes: cs.map((r) => ({ id: r.id, name: r.name, size: r.size, major: r.major })),
+    courses: ks.map((r) => ({ id: r.id, name: r.name, subject: r.subject, roomType: r.room_type, hours: r.hours, credit: r.credit, capacity: r.capacity })),
+    rooms: rs.map((r) => ({ id: r.id, name: r.name, capacity: r.capacity, types: parseList(r.types) })),
+  }
+}
+
+export async function upsertTeachers(items) {
+  const p = await getPool()
+  for (const t of items) {
+    await p.query('INSERT INTO teachers (id,name,subjects,max_hours) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name), subjects=VALUES(subjects), max_hours=VALUES(max_hours)',
+      [t.id, t.name, listToDb(t.subjects), t.maxHours ?? 16])
+  }
+}
+export async function upsertClasses(items) {
+  const p = await getPool()
+  for (const c of items) {
+    await p.query('INSERT INTO classes (id,name,size,major) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name), size=VALUES(size), major=VALUES(major)',
+      [c.id, c.name, c.size, c.major ?? null])
+  }
+}
+export async function upsertCourses(items) {
+  const p = await getPool()
+  for (const k of items) {
+    await p.query('INSERT INTO courses (id,name,subject,room_type,hours,credit,capacity) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name), subject=VALUES(subject), room_type=VALUES(room_type), hours=VALUES(hours), credit=VALUES(credit), capacity=VALUES(capacity)',
+      [k.id, k.name, k.subject, k.roomType, k.hours ?? 2, k.credit ?? 1, k.capacity ?? 40])
+  }
+}
+export async function upsertRooms(items) {
+  const p = await getPool()
+  for (const r of items) {
+    await p.query('INSERT INTO rooms (id,name,capacity,types) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE name=VALUES(name), capacity=VALUES(capacity), types=VALUES(types)',
+      [r.id, r.name, r.capacity, listToDb(r.types)])
+  }
+}
+
+/* ---------- 事务封装：写业务数据 + 写审计 同一事务 ---------- */
+async function withTx(fn) {
+  const p = await getPool()
+  const conn = await p.getConnection()
+  try {
+    await conn.beginTransaction()
+    const out = await fn(conn)
+    await conn.commit()
+    return out
+  } catch (e) {
+    await conn.rollback()
+    throw e
+  } finally {
+    conn.release()
+  }
+}
+
+const auditSql = 'INSERT INTO audit_log (actor,role,action,target,detail,ip,created_at) VALUES (?,?,?,?,?,?,?)'
+const auditArgs = (a) => [a.actor, a.role, a.action, a.target ?? '', a.detail ?? '', a.ip ?? '', dt(a.at ?? new Date())]
+
+export async function addScheduleTx(s, audit) {
+  if (!useDb) { await insertAudit(audit); return }
+  await withTx(async (c) => {
+    await c.query(
+      `INSERT INTO schedules (id,course_id,class_id,teacher_id,room_id,week,day,period,status,submitted_by,submitted_at,reviewed_by,reviewed_at,comment)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [s.id, s.courseId, s.classId, s.teacherId, s.roomId, s.slot.week, s.slot.day, s.slot.period,
+       s.status, s.submittedBy ?? null, dt(s.submittedAt), s.reviewedBy ?? null, dt(s.reviewedAt), s.comment ?? ''],
+    )
+    await c.query(auditSql, auditArgs(audit))
+  })
+}
+
+export async function reviewScheduleTx(s, audit) {
+  if (!useDb) { await insertAudit(audit); return }
+  await withTx(async (c) => {
+    await c.query('UPDATE schedules SET status=?, reviewed_by=?, reviewed_at=?, comment=? WHERE id=?',
+      [s.status, s.reviewedBy ?? null, dt(s.reviewedAt), s.comment ?? '', s.id])
+    await c.query(auditSql, auditArgs(audit))
+  })
+}
+
+export async function deleteScheduleTx(id, audit) {
+  if (!useDb) { await insertAudit(audit); return }
+  await withTx(async (c) => {
+    await c.query('DELETE FROM schedules WHERE id=?', [id])
+    await c.query(auditSql, auditArgs(audit))
+  })
 }

@@ -7,7 +7,7 @@
  * 说明：只迁 users 与 schedules（L1 范围），其余基础数据仍来自 seed。
  */
 import { seed } from '../server/src/seed.js'
-import { useDb, ensureSchema, upsertUser, upsertSchedule, loadUsers, loadSchedules } from '../server/src/db.js'
+import { useDb, ensureSchema, upsertUser, upsertSchedule, upsertTeachers, upsertClasses, upsertCourses, upsertRooms, loadUsers, loadSchedules } from '../server/src/db.js'
 
 if (!useDb) {
   console.error('缺少 DB_HOST 等环境变量，无法迁移')
@@ -16,6 +16,10 @@ if (!useDb) {
 
 await ensureSchema()
 const db = seed()
+await upsertTeachers(db.teachers)
+await upsertClasses(db.classes)
+await upsertCourses(db.courses)
+await upsertRooms(db.rooms)
 for (const u of db.users) await upsertUser(u)
 for (const s of db.schedules) await upsertSchedule(s)
 

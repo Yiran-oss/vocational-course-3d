@@ -4,7 +4,7 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
-import { useDb, ensureSchema, loadUsers, loadSchedules, insertSchedule, updateSchedule, deleteSchedule, insertAudit, listAudit } from './db.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx } from './db.js'
 import { permsOf, can, visibleSchedules } from './permissions.js'
 
 const PORT = Number(process.argv[2] || 9200)
@@ -16,6 +16,11 @@ if (useDb) {
   await ensureSchema()
   db.users = await loadUsers()
   db.schedules = await loadSchedules()
+  const base = await loadBase()
+  if (base.teachers.length) db.teachers = base.teachers
+  if (base.classes.length) db.classes = base.classes
+  if (base.courses.length) db.courses = base.courses
+  if (base.rooms.length) db.rooms = base.rooms
   const maxId = db.schedules.reduce((m, s) => Math.max(m, Number(String(s.id).replace(/\D/g, '')) || 0), 100)
   seq = maxId
   console.log(`[db] loaded ${db.users.length} users, ${db.schedules.length} schedules from MySQL`)
@@ -219,8 +224,7 @@ const server = http.createServer(async (req, res) => {
         comment: '',
       }
       db.schedules.push(record)
-      if (useDb) await insertSchedule(record)
-      await insertAudit({ actor: record.submittedBy, role: session?.role ?? 'unknown', action: 'schedule:add', target: record.id, detail: `${record.courseId} ${record.roomId}`, ip: clientIp(req) })
+      await addScheduleTx(record, { actor: record.submittedBy, role: session?.role ?? 'unknown', action: 'schedule:add', target: record.id, detail: `${record.courseId} ${record.roomId}`, ip: clientIp(req) })
       broadcast({ type: 'schedule:add', data: record, stats: stats() })
       return json(res, 201, { item: record })
     }
@@ -245,8 +249,7 @@ const server = http.createServer(async (req, res) => {
       record.reviewedBy = session?.username
       record.reviewedAt = new Date().toISOString()
       record.comment = body?.comment ?? ''
-      if (useDb) await updateSchedule(record.id, record)
-      await insertAudit({ actor: record.reviewedBy ?? 'unknown', role: session?.role ?? 'unknown', action: `schedule:${record.status}`, target: record.id, detail: record.comment ?? '', ip: clientIp(req) })
+      await reviewScheduleTx(record, { actor: record.reviewedBy ?? 'unknown', role: session?.role ?? 'unknown', action: `schedule:${record.status}`, target: record.id, detail: record.comment ?? '', ip: clientIp(req) })
       broadcast({ type: `schedule:${record.status}`, data: record, stats: stats() })
       return json(res, 200, { item: record })
     }
@@ -268,8 +271,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       db.schedules.splice(i, 1)
-      if (useDb) await deleteSchedule(record.id)
-      await insertAudit({ actor: session?.username ?? 'unknown', role: session?.role ?? 'unknown', action: 'schedule:delete', target: record.id, detail: record.status, ip: clientIp(req) })
+      await deleteScheduleTx(record.id, { actor: session?.username ?? 'unknown', role: session?.role ?? 'unknown', action: 'schedule:delete', target: record.id, detail: record.status, ip: clientIp(req) })
       broadcast({ type: 'schedule:remove', data: record, stats: stats() })
       return json(res, 200, { removed: true })
     }
