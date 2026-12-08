@@ -6,3 +6,6 @@ web/dist/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+# 运维手册等内部文档不进公开仓库
+docs/ops-*.md
