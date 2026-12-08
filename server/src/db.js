@@ -68,6 +68,9 @@ export async function ensureSchema() {
   `)
 }
 
+// MySQL DATETIME 不接受 ISO 的 T/Z，统一转成 'YYYY-MM-DD HH:mm:ss'
+const dt = (v) => (v ? new Date(v).toISOString().slice(0, 19).replace('T', ' ') : null)
+
 const rowToUser = (r) => ({
   username: r.username, password: r.password, role: r.role, name: r.name,
   ...(r.teacher_id ? { teacherId: r.teacher_id } : {}),
@@ -102,7 +105,7 @@ export async function insertSchedule(s) {
        submitted_by, submitted_at, reviewed_by, reviewed_at, comment)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [s.id, s.courseId, s.classId, s.teacherId, s.roomId, s.slot.week, s.slot.day, s.slot.period,
-     s.status, s.submittedBy ?? null, s.submittedAt ?? null, s.reviewedBy ?? null, s.reviewedAt ?? null, s.comment ?? ''],
+     s.status, s.submittedBy ?? null, dt(s.submittedAt), s.reviewedBy ?? null, dt(s.reviewedAt), s.comment ?? ''],
   )
 }
 
@@ -110,7 +113,7 @@ export async function updateSchedule(id, fields) {
   const p = await getPool()
   await p.query(
     'UPDATE schedules SET status=?, reviewed_by=?, reviewed_at=?, comment=? WHERE id=?',
-    [fields.status, fields.reviewedBy ?? null, fields.reviewedAt ?? null, fields.comment ?? '', id],
+    [fields.status, fields.reviewedBy ?? null, dt(fields.reviewedAt), fields.comment ?? '', id],
   )
 }
 
@@ -140,6 +143,6 @@ export async function upsertSchedule(s) {
        teacher_id=VALUES(teacher_id), room_id=VALUES(room_id), week=VALUES(week),
        day=VALUES(day), period=VALUES(period), status=VALUES(status)`,
     [s.id, s.courseId, s.classId, s.teacherId, s.roomId, s.slot.week, s.slot.day, s.slot.period,
-     s.status, s.submittedBy ?? null, s.submittedAt ?? null, s.reviewedBy ?? null, s.reviewedAt ?? null, s.comment ?? ''],
+     s.status, s.submittedBy ?? null, dt(s.submittedAt), s.reviewedBy ?? null, dt(s.reviewedAt), s.comment ?? ''],
   )
 }

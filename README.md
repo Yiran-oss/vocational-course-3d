@@ -34,7 +34,7 @@
 |---|---|
 | 前端 | Vue 3 + TypeScript + Vite + Element Plus + Three.js |
 | 后端 | Node（原生 `http` + `ws`，零框架） |
-| 数据 | 内存 seed（重启回滚，见「已知限制」） |
+| 数据 | MySQL 8（RDS，TLS 强校验）；未配置 DB_HOST 时回退内存 seed |
 | 部署 | `serve.mjs` 单端口网关（静态资源 + `/vapi` 反代 + `/vws` upgrade） |
 
 ## 快速开始
@@ -67,6 +67,20 @@ serve.mjs           单端口网关
 
 排课冲突（命中即 409，返回全部原因）：教师时段、班级时段、教室时段、教室容量、教室类型匹配、教师授课资质。
 选课校验：课程容量、重复选课、时间冲突。
+
+## 数据层（MySQL）
+
+`users` 与 `schedules` 已落库（L1），其余基础数据仍在 seed 中。连接强制 TLS：
+
+```bash
+DB_HOST=... DB_PORT=3306 DB_USER=vc_app DB_PASS=... DB_NAME=vc_demo \
+DB_SSL_CA=/opt/rds-ca/ApsaraDB-CA-Chain.pem \
+  node scripts/seed-to-mysql.mjs      # 幂等迁移
+```
+
+- 账号 `vc_app` 只有 `vc_demo` 的 `SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX`，无 DROP、无跨库；
+- 服务启动时从库加载并缓存，写操作同步落库；未设 `DB_HOST` 时自动走内存（本地开发/单测不受影响）；
+- 已验证：重启后新建与审批的排课仍在。
 
 ## 测试
 
@@ -105,7 +119,7 @@ bash deploy/deploy.sh user@host /opt/vocational-course
 
 ## 已知限制（诚实清单）
 
-- 数据在内存，重启回滚；无 MySQL/Redis
+- 仅 users/schedules 落库，其余基础数据仍在内存；无 Redis
 - 基础数据页为只读，未实现增删改查
 - 无 CI 流水线；部署脚本未在真实机房验证
 - 无性能实测数据（首屏 / fps / API p95）
