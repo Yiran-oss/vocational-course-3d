@@ -8,11 +8,15 @@
  */
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 
 const PORT = Number(process.env.PORT || 9399)
 const BASE = `http://127.0.0.1:${PORT}`
 const ROOT = path.resolve(import.meta.dirname, '..')
+// Node 20 没有全局 WebSocket（22+ 才有），回退到 server 依赖里的 ws
+const require = createRequire(path.join(ROOT, 'server/package.json'))
+const WsClient = globalThis.WebSocket ?? require('ws')
 let pass = 0
 const fails = []
 
@@ -106,7 +110,7 @@ try {
 
   // 6) WebSocket 实时广播
   const wsUrl = `ws://127.0.0.1:${PORT}/ws`
-  const ws = new WebSocket(wsUrl)
+  const ws = new WsClient(wsUrl)
   const got = await new Promise((resolve) => {
     const t = setTimeout(() => resolve(null), 2500)
     ws.onmessage = (e) => { clearTimeout(t); resolve(e.data) }
