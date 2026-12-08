@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton, Box, Tickets, MagicStick,
+  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton, Box, Tickets, MagicStick, Monitor,
 } from '@element-plus/icons-vue'
 import { store, logout } from '../store'
 
@@ -18,6 +18,7 @@ const menus = [
   { to: '/approval', label: '排课审批', icon: DocumentChecked },
   { to: '/docs', label: '组件文档', icon: Box },
   { to: '/builder', label: '页面工厂', icon: MagicStick },
+  { to: '/app/demo-app', label: '示例应用', icon: Monitor },
   { to: '/audit', label: '审计日志', icon: Tickets },
 ]
 

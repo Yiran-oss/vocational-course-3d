@@ -12,11 +12,12 @@ const components = ref<PageComponent[]>([])
 const selectedId = ref('')
 const saving = ref(false)
 const pages = ref<{ id: string; name: string; updatedAt: string }[]>([])
+const catalog = ref<BuilderComponent[]>(builderComponents)
 const pageId = ref('')
 
 const selected = computed(() => components.value.find((c) => c.id === selectedId.value) || null)
 const selectedType = computed<BuilderComponent | undefined>(() =>
-  builderComponents.find((b) => b.type === selected.value?.type),
+  catalog.value.find((b) => b.type === selected.value?.type),
 )
 const schema = computed<PageSchema>(() => ({ components: components.value }))
 
@@ -91,7 +92,14 @@ async function openPage(id: string) {
   }
 }
 
-onMounted(loadPages)
+async function loadCatalog() {
+  try {
+    const res = await api.components()
+    if (res.items?.length) catalog.value = res.items as unknown as BuilderComponent[]
+  } catch { /* 保留本地回退 */ }
+}
+
+onMounted(() => { loadCatalog(); loadPages() })
 </script>
 
 <template>
@@ -111,7 +119,7 @@ onMounted(loadPages)
     <div class="builder">
       <aside class="card palette">
         <div class="panel-title">组件库</div>
-        <div v-for="c in builderComponents" :key="c.type" class="comp-btn" @click="add(c)">
+        <div v-for="c in catalog" :key="c.type" class="comp-btn" @click="add(c)">
           <span class="comp-icon">{{ c.icon }}</span>
           <div><b>{{ c.title }}</b><i>{{ c.desc }}</i></div>
         </div>

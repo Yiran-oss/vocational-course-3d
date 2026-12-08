@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import Scene3D from '../components/Scene3D.vue'
+import KnowledgeQABox from '../components/KnowledgeQABox.vue'
 import type { RoomView } from '../components/types'
 
 export interface PageComponent {
@@ -44,6 +45,10 @@ const asArray = (v: unknown) => (Array.isArray(v) ? v : [])
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-else-if="c.type === 'KnowledgeQA'" class="r-kb">
+        <KnowledgeQABox :title="c.props.title" :kb-id="c.props.kbId" :placeholder="c.props.placeholder" />
       </div>
 
       <div v-else-if="c.type === 'Scene3D'" class="r-scene">

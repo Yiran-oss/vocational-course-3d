@@ -4,7 +4,7 @@
  */
 export const ROLE_PERMS = {
   admin: {
-    menus: ['/home', '/base', '/task', '/warn', '/approval', '/docs', '/builder', '/audit'],
+    menus: ['/home', '/base', '/task', '/warn', '/approval', '/docs', '/builder', '/app/demo-app', '/audit'],
     buttons: [
       'schedule:add', 'schedule:delete', 'schedule:approve', 'schedule:reject',
       'base:write', 'audit:read', 'training:score', 'page:write',
@@ -12,12 +12,12 @@ export const ROLE_PERMS = {
     scope: 'all',
   },
   teacher: {
-    menus: ['/home', '/base', '/task', '/warn', '/docs', '/builder'],
+    menus: ['/home', '/base', '/task', '/warn', '/docs', '/builder', '/app/demo-app'],
     buttons: ['schedule:add', 'schedule:delete', 'training:score', 'page:write'],
     scope: 'own',
   },
   student: {
-    menus: ['/home', '/base', '/warn', '/docs'],
+    menus: ['/home', '/base', '/warn', '/docs', '/app/demo-app'],
     buttons: [],
     scope: 'class',
   },

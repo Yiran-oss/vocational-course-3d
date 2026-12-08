@@ -93,6 +93,16 @@ export async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   `)
   await p.query(`
+    CREATE TABLE IF NOT EXISTS kb_docs (
+      id VARCHAR(32) NOT NULL PRIMARY KEY,
+      kb_id VARCHAR(32) NOT NULL,
+      title VARCHAR(128) NOT NULL,
+      content TEXT NOT NULL,
+      updated_at DATETIME NOT NULL,
+      KEY idx_kb (kb_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  `)
+  await p.query(`
     CREATE TABLE IF NOT EXISTS app_pages (
       id VARCHAR(32) NOT NULL PRIMARY KEY,
       name VARCHAR(64) NOT NULL,
@@ -429,4 +439,22 @@ const parseJson2 = (v) => {
   if (!v) return { components: [] }
   if (typeof v === 'object') return v
   try { return JSON.parse(v) } catch { return { components: [] } }
+}
+
+/* ---------- 知识库 ---------- */
+export async function loadKbDocs() {
+  const p = await getPool()
+  const [rows] = await p.query('SELECT * FROM kb_docs ORDER BY id')
+  return rows.map((r) => ({ id: r.id, kbId: r.kb_id, title: r.title, content: r.content }))
+}
+
+export async function upsertKbDocs(items) {
+  const p = await getPool()
+  for (const d of items) {
+    await p.query(
+      `INSERT INTO kb_docs (id,kb_id,title,content,updated_at) VALUES (?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE kb_id=VALUES(kb_id), title=VALUES(title), content=VALUES(content), updated_at=VALUES(updated_at)`,
+      [d.id, d.kbId, d.title, d.content, dt(new Date())],
+    )
+  }
 }

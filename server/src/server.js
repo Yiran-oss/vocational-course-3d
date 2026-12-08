@@ -4,14 +4,17 @@ import { seed } from './seed.js'
 import { detectConflicts } from './schedule.js'
 import { slotKey } from './model.js'
 import { verifyPassword, issueToken, readSession, revokeToken, canWrite } from './auth.js'
-import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, loadTasks, listScores, scoreTaskTx, upsertTasks, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx, createPage, updatePageSchema, getPage, listPages } from './db.js'
+import { useDb, ensureSchema, loadUsers, loadSchedules, loadBase, loadTasks, loadKbDocs, listScores, scoreTaskTx, insertAudit, listAudit, addScheduleTx, reviewScheduleTx, deleteScheduleTx, createPage, updatePageSchema, getPage, listPages } from './db.js'
 import { permsOf, can, visibleSchedules } from './permissions.js'
 import { TRAINING_TASKS } from './training-seed.js'
+import { COMPONENT_CATALOG } from './components-catalog.js'
+import { KB_DOCS, answerFrom } from './kb.js'
 
 const PORT = Number(process.argv[2] || 9200)
 const db = seed()
 let seq = 100
 let tasks = TRAINING_TASKS.map((t) => ({ ...t }))
+let kbDocs = KB_DOCS.map((d) => ({ ...d }))
 
 // 启用 MySQL 时：建表 + 用库里的 users/schedules 覆盖内存种子
 if (useDb) {
@@ -25,6 +28,8 @@ if (useDb) {
   if (base.rooms.length) db.rooms = base.rooms
   const dbTasks = await loadTasks()
   if (dbTasks.length) tasks = dbTasks
+  const dbKb = await loadKbDocs()
+  if (dbKb.length) kbDocs = dbKb
   const maxId = db.schedules.reduce((m, s) => Math.max(m, Number(String(s.id).replace(/\D/g, '')) || 0), 100)
   seq = maxId
   console.log(`[db] loaded ${db.users.length} users, ${db.schedules.length} schedules from MySQL`)
@@ -348,6 +353,28 @@ const server = http.createServer(async (req, res) => {
       }
       await scoreTaskTx(rec, { actor: me.username, role: me.role, action: 'training:score', target: task.id, detail: `${body.studentId} ${score}`, ip: clientIp(req) })
       return json(res, 201, { item: { ...rec, at: new Date().toISOString() } })
+    }
+
+    // ---------- 知识问答（AI 组件） ----------
+    if (req.method === 'POST' && path === '/api/kb/ask') {
+      const me = currentUser(req)
+      if (!me) return json(res, 401, { error: '请先登录' })
+      const body = await readBody(req)
+      const q = String(body.q ?? '').trim()
+      if (!q) return json(res, 400, { error: '缺少问题' })
+      const kbId = body.kbId ?? 'kb-train'
+      const docs = kbDocs.filter((d) => d.kbId === kbId)
+      if (!docs.length) return json(res, 404, { error: '知识库不存在或为空' })
+      const result = answerFrom(docs, q)
+      insertAudit({ actor: me.username, role: me.role, action: 'kb:ask', target: kbId, detail: q.slice(0, 60), ip: clientIp(req) }).catch(() => {})
+      return json(res, 200, { ...result, kbId, tookMs: 0 })
+    }
+
+    // ---------- 组件市场 ----------
+    if (req.method === 'GET' && path === '/api/components') {
+      const me = currentUser(req)
+      if (!me) return json(res, 401, { error: '请先登录' })
+      return json(res, 200, { items: COMPONENT_CATALOG, updatedAt: new Date().toISOString() })
     }
 
     // ---------- 低代码页面（组件工厂） ----------

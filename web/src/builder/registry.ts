@@ -51,6 +51,18 @@ export const builderComponents: BuilderComponent[] = [
     },
   },
   {
+    type: 'KnowledgeQA',
+    title: '知识问答',
+    icon: '?',
+    desc: 'AI 组件：选择知识库，输入问题得到带引用的回答',
+    fields: [
+      { key: 'title', label: '标题', type: 'string' },
+      { key: 'kbId', label: '知识库', type: 'select', options: ['kb-train'] },
+      { key: 'placeholder', label: '输入提示', type: 'string' },
+    ],
+    defaults: { title: '实训知识问答', kbId: 'kb-train', placeholder: '例如：PLC 接线前要做哪些检查？' },
+  },
+  {
     type: 'Scene3D',
     title: '3D 实训楼',
     icon: '◈',

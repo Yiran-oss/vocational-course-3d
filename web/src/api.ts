@@ -97,6 +97,12 @@ export const api = {
   score: (payload: { taskId: string; studentId: string; score: number; comment?: string }) =>
     request<{ item: TrainingScore }>('/training/score', { method: 'POST', body: JSON.stringify(payload) }),
 
+  components: () =>
+    request<{ items: { type: string; title: string; version: string; status: string; group: string; desc: string; fields: unknown[]; defaults: Record<string, unknown> }[] }>('/components'),
+  kbAsk: (payload: { kbId: string; q: string }) =>
+    request<{ mode: string; answer: string; sources: { id: string; title: string; score: number }[] }>('/kb/ask', {
+      method: 'POST', body: JSON.stringify(payload),
+    }),
   pages: () => request<{ items: { id: string; name: string; updatedAt: string }[] }>('/pages'),
   page: (id: string) => request<{ item: { id: string; name: string; schema: PageSchema } }>(`/pages/${id}`),
   createPage: (name: string, schema: PageSchema) =>
