@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { store, refreshMeta } from '../store'
-import Scene3D, { type RoomView } from '../components/Scene3D.vue'
-import DeviceViewer, { type Part } from '../components/DeviceViewer.vue'
+import Scene3D from '../components/Scene3D.vue'
+import DeviceViewer from '../components/DeviceViewer.vue'
+import type { RoomView, DevicePart } from '../components/types'
 
 const tab = ref<'building' | 'device'>('building')
 const selected = ref<RoomView | null>(null)
-const part = ref<Part | null>(null)
+const part = ref<DevicePart | null>(null)
 const connected = ref(false)
 let ws: WebSocket | null = null
 let retry = 0
 
-const PARTS: Part[] = [
+const PARTS: DevicePart[] = [
   { id: 'base', name: '实训台体', spec: '1800×800mm 钢架结构' },
   { id: 'cabinet', name: '控制柜', spec: '西门子 S7-1200 安装位' },
   { id: 'plc', name: 'PLC 模块', spec: 'CPU 1214C · 14DI/10DO' },

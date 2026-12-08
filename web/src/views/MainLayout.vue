@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton,
+  DataBoard, Files, Calendar, Warning, DocumentChecked, SwitchButton, Box,
 } from '@element-plus/icons-vue'
 import { store, logout } from '../store'
 
@@ -16,6 +16,7 @@ const menus = [
   { to: '/task', label: '排课工作台', icon: Calendar },
   { to: '/warn', label: '预警中心', icon: Warning },
   { to: '/approval', label: '排课审批', icon: DocumentChecked },
+  { to: '/docs', label: '组件文档', icon: Box },
 ]
 
 const current = computed(() => menus.find((m) => m.to === route.path)?.label ?? '')

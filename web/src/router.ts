@@ -17,6 +17,7 @@ const router = createRouter({
         { path: 'task', component: () => import('./views/Task.vue') },
         { path: 'warn', component: () => import('./views/Warn.vue') },
         { path: 'approval', component: () => import('./views/Approval.vue') },
+        { path: 'docs', component: () => import('./views/Docs.vue') },
       ],
     },
   ],

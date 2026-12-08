@@ -4,12 +4,9 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
-export interface RoomView {
-  id: string; name: string; capacity: number
-  status: 'idle' | 'busy' | 'alert'; lessons: number
-}
+import type { RoomView } from './types'
 
-const props = defineProps<{ rooms: RoomView[] }>()
+const props = defineProps<{ rooms: RoomView[]; height?: string }>()
 const emit = defineEmits<{ (e: 'select', room: RoomView): void }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -426,7 +423,7 @@ watch(() => props.rooms, paint, { deep: true })
 </script>
 
 <template>
-  <div ref="host" class="scene3d" />
+  <div ref="host" class="scene3d" :style="height ? { height } : undefined" />
 </template>
 
 <style scoped>

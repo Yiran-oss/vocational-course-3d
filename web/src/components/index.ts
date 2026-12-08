@@ -1,0 +1,5 @@
+export { default as Scene3D } from './Scene3D.vue'
+export { default as DeviceViewer } from './DeviceViewer.vue'
+export * from './types'
+export { componentRegistry } from './registry'
+export type { ComponentDoc, PropDoc } from './registry'

@@ -4,12 +4,10 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 
-export interface Part {
-  id: string; name: string; spec: string
-}
+import type { DevicePart } from './types'
 
-const props = defineProps<{ parts: Part[] }>()
-const emit = defineEmits<{ (e: 'select', part: Part): void }>()
+const props = defineProps<{ parts: DevicePart[]; height?: string }>()
+const emit = defineEmits<{ (e: 'select', part: DevicePart): void }>()
 
 const host = ref<HTMLElement | null>(null)
 const exploded = ref(false)
@@ -176,7 +174,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="viewer">
-    <div ref="host" class="viewer__canvas" />
+    <div ref="host" class="viewer__canvas" :style="height ? { height } : undefined" />
     <div class="viewer__bar">
       <button class="btn" :class="{ on: exploded }" @click="toggleExplode">
         {{ exploded ? '还原' : '分解视图' }}
