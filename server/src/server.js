@@ -287,6 +287,7 @@ function broadcast(msg) {
   for (const client of wss.clients) if (client.readyState === 1) client.send(text)
 }
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`vocational-course server: http://127.0.0.1:${PORT}  ws://127.0.0.1:${PORT}/ws`)
+const HOST = process.env.HOST || '127.0.0.1'
+server.listen(PORT, HOST, () => {
+  console.log(`vocational-course server: http://${HOST}:${PORT}  ws://${HOST}:${PORT}/ws`)
 })

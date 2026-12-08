@@ -11,6 +11,8 @@ import path from 'node:path'
 import net from 'node:net'
 
 const GW = Number(process.argv[2] || process.env.GW_PORT || 8088)
+// 默认只监听回环，公网由 Caddy 反代；需要直连时显式设置 HOST=0.0.0.0
+const HOST = process.env.HOST || '127.0.0.1'
 const APP = process.env.APP || path.resolve(import.meta.dirname, 'web/dist')
 const API_PORT = Number(process.env.API_PORT || 9200)
 const API_HOST = process.env.API_HOST || '127.0.0.1'
@@ -54,7 +56,7 @@ server.on('upgrade', (req, sock, head) => {
   sock.on('error', () => up.destroy())
 })
 
-server.listen(GW, '0.0.0.0', () => {
-  console.log(`demo  →  http://127.0.0.1:${GW}/v/login`)
+server.listen(GW, HOST, () => {
+  console.log(`demo  →  http://${HOST}:${GW}/v/login`)
   console.log(`api   →  ${API_HOST}:${API_PORT}   static → ${APP}`)
 })
